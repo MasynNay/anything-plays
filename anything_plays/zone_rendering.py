@@ -27,7 +27,7 @@ def cached_zone_font(size):
     return ImageFont.load_default()
 
 
-def render_zone_overlay(frame, zones, mapping, active, *, opacity, size, style, artwork=None, shuffle_enabled=True, border_width=6, label_position='Center', artwork_cache=None):
+def render_zone_overlay(frame, zones, mapping, active, *, opacity, size, style, artwork=None, shuffle_enabled=True, border_width=6, label_position='Center', artwork_cache=None, labels=None):
     # Render translucent zones and readable labels at native camera
     # resolution; scaling to the preview happens afterward.
     height, width = frame.shape[:2]
@@ -80,12 +80,13 @@ def render_zone_overlay(frame, zones, mapping, active, *, opacity, size, style, 
             overlay.alpha_composite(art, (px, py))
         # Font size is a preference, not permission to cover adjacent zones.
         # Fit long names (e.g. "C Right") within their own control rectangle.
+        label = labels.get(name, name) if labels else name
         available_w = max(1, box[2] - box[0] - 12)
         available_h = max(1, box[3] - box[1] - 12)
         label_size = min(size, max(8, available_h - 18))
         while True:
             font = cached_zone_font(label_size)
-            label_box = draw.textbbox((0, 0), name, font=font, stroke_width=2)
+            label_box = draw.textbbox((0, 0), label, font=font, stroke_width=2)
             tw = label_box[2] - label_box[0]
             th = label_box[3] - label_box[1]
             if (tw + 20 <= available_w and th + 18 <= available_h) or label_size <= 8:
@@ -108,7 +109,7 @@ def render_zone_overlay(frame, zones, mapping, active, *, opacity, size, style, 
                                        fill=(3, 16, 27, 242) if style == 'Bold' else (3, 21, 30, 225),
                                        outline=(246, 252, 255, 220) if style == 'Bold' else None,
                                        width=2)
-            draw.text((lx+10, ly+9-label_box[1]), name, font=font,
+            draw.text((lx+10, ly+9-label_box[1]), label, font=font,
                       fill=(255, 255, 255, 255), stroke_width=2 if style == 'Bold' else 1,
                       stroke_fill=(0, 0, 0, 255))
         # Draw the four-sided border LAST, on top of artwork and labels.
