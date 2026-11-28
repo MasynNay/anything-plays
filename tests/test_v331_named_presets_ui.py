@@ -112,6 +112,33 @@ class NamedPresetWindowTests(unittest.TestCase):
         self.app.undo_profile_import()
         self.assertNotIn("mapping2", self.app.cfg)
 
+    def test_independent_secondary_geometry_editor_drag_apply_and_undo(self):
+        from anything_plays.ui_secondary_zones import show_secondary_zones
+        import copy
+        old_zones = copy.deepcopy(self.app.cfg["zones"])
+        editor = show_secondary_zones(self.app)
+        self.root.update_idletasks()
+        check = next(w for w in descendants(editor) if isinstance(w, ttk.Checkbutton))
+        check.invoke()
+        combo = next(w for w in descendants(editor) if isinstance(w, ttk.Combobox))
+        combo.set("A")
+        canvas = next(w for w in descendants(editor) if isinstance(w, tk.Canvas))
+        width, height = canvas.winfo_width(), canvas.winfo_height()
+        canvas.event_generate("<ButtonPress-1>", x=round(width*.2), y=round(height*.2))
+        canvas.event_generate("<ButtonRelease-1>", x=round(width*.6), y=round(height*.7))
+        apply = next(w for w in descendants(editor)
+                     if isinstance(w, ttk.Button) and w.cget("text") == "Apply geometry")
+        with patch("anything_plays.ui_profiles.messagebox.askyesno", return_value=True):
+            apply.invoke()
+        self.assertEqual(self.app.cfg["zones"], old_zones)
+        rect = self.app.cfg["zones2"]["A"]
+        for actual, expected in zip(rect, (.2,.2,.6,.7)):
+            self.assertAlmostEqual(actual, expected, delta=.01)
+        self.app.stop_controls.assert_called_once()
+        self.app.undo_profile_import()
+        self.assertNotIn("zones2", self.app.cfg)
+        self.assertEqual(self.app.cfg["zones"], old_zones)
+
     def test_save_apply_undo_and_delete_numeric_label(self):
         self.app.cfg["tolerance"] = 14
         with patch("anything_plays.ui_named_presets.simpledialog.askstring",
