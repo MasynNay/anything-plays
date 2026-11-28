@@ -146,6 +146,24 @@ class NamedPresetWindowTests(unittest.TestCase):
         self.assertNotIn("zones2", self.app.cfg)
         self.assertEqual(self.app.cfg["zones"], old_zones)
 
+    def test_tracking_stabilization_confirmation_cancel_apply_and_undo(self):
+        from anything_plays.ui_tracking_panel import _configure_press_confirmation
+        with patch("tkinter.simpledialog.askinteger", return_value=None):
+            _configure_press_confirmation(self.app)
+        self.app.stop_controls.assert_not_called()
+        with patch("tkinter.simpledialog.askinteger", return_value=3), patch(
+                "anything_plays.ui_profiles.messagebox.askyesno", return_value=False):
+            _configure_press_confirmation(self.app)
+        self.assertNotIn("press_confirmation_frames", self.app.cfg)
+        self.app.stop_controls.assert_not_called()
+        with patch("tkinter.simpledialog.askinteger", return_value=3), patch(
+                "anything_plays.ui_profiles.messagebox.askyesno", return_value=True):
+            _configure_press_confirmation(self.app)
+        self.assertEqual(self.app.cfg["press_confirmation_frames"], 3)
+        self.app.stop_controls.assert_called_once()
+        self.app.undo_profile_import()
+        self.assertNotIn("press_confirmation_frames", self.app.cfg)
+
     def test_save_apply_undo_and_delete_numeric_label(self):
         self.app.cfg["tolerance"] = 14
         with patch("anything_plays.ui_named_presets.simpledialog.askstring",
