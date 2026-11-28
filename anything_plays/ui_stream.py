@@ -743,6 +743,7 @@ class StreamMixin:
         self._stream_output_window = None
         self._stream_controls_window = None
         self._stream_controls_syncing = False
+        self._stream_layout_epoch = 0
         self._stream_canvas = None
         self._stream_photo = None
         self._stream_canvas_item = None
@@ -1006,6 +1007,7 @@ class StreamMixin:
         previous_sources = stream_layout_sources(previous_layout)
         next_sources = stream_layout_sources(updated["layout"])
         if previous_sources != next_sources:
+            self._stream_layout_epoch = getattr(self, "_stream_layout_epoch", 0) + 1
             # Revoke OBS-facing pixels immediately, including a previously
             # composed photo. The original camera and game keep running.
             if "CAMERA" not in next_sources:
@@ -1553,6 +1555,7 @@ class StreamMixin:
         # unchanged-frame cache and keep its old OBS pixels alive merely
         # because frame_serial has not advanced since Stop was requested.
         visible_sources = stream_layout_sources(self._stream_options.get("layout"))
+        layout_epoch = getattr(self, "_stream_layout_epoch", 0)
         active_game = bool(
             "GAME" in visible_sources
             and self.emu.running and self.uses_embedded_emulator()
@@ -1616,7 +1619,8 @@ class StreamMixin:
                 )
                 if not same_output:
                     return False
-                if "GAME" not in stream_layout_sources(self._stream_options.get("layout")):
+                if (getattr(self, "_stream_layout_epoch", 0) != layout_epoch
+                        or "GAME" not in stream_layout_sources(self._stream_options.get("layout"))):
                     return False
                 if not still_current:
                     # Merely receiving the NEXT healthy native frame does
@@ -1736,6 +1740,11 @@ class StreamMixin:
             if (self._stream_output_window is not output
                     or self._stream_canvas is not canvas):
                 return True  # This output was retired; never touch its replacement.
+            if getattr(self, "_stream_layout_epoch", 0) != layout_epoch:
+                # A source-hiding transition may happen during PIL/Tk
+                # work, including a change away and back to the old layout.
+                self._stream_blank_output()
+                return True
 
             # A device may disconnect DURING PIL composition before the
             # camera tick has a chance to issue stream_clear_camera().
