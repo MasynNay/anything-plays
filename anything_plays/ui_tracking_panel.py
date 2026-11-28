@@ -146,6 +146,13 @@ def build_tracking_panel(app, right):
         style="Helper.TLabel", wraplength=520, justify="left",
     ).pack(fill="x", pady=(7, 0))
 
+    ttk.Button(
+        app.secondary_color_controls, text="Independent secondary mappings…",
+        command=lambda: __import__(
+            "anything_plays.ui_secondary_mapping", fromlist=["show_secondary_mapping"]
+        ).show_secondary_mapping(app),
+    ).pack(fill="x", pady=(8, 0))
+
     behavior = _section(
         right, "05", "INPUT BEHAVIOR",
         "Decide how an object activates a button while it is inside "
