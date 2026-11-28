@@ -82,6 +82,11 @@ def _open_secondary_mapping(app):
     return show_secondary_mapping(app)
 
 
+def _open_secondary_zones(app):
+    from anything_plays.ui_secondary_zones import show_secondary_zones
+    return show_secondary_zones(app)
+
+
 def build_tracking_panel(app, right):
     """Build primary/secondary object, input, zones and advanced settings."""
     app.mirror = tk.BooleanVar()
@@ -155,6 +160,11 @@ def build_tracking_panel(app, right):
         app.secondary_color_controls, text="Independent secondary mappings…",
         command=lambda: _open_secondary_mapping(app),
     ).pack(fill="x", pady=(8, 0))
+
+    ttk.Button(
+        app.secondary_color_controls, text="Draw secondary zones…",
+        command=lambda: _open_secondary_zones(app),
+    ).pack(fill="x", pady=(5, 0))
 
     behavior = _section(
         right, "05", "INPUT BEHAVIOR",
