@@ -167,7 +167,9 @@ class ZonesMixin:
         labels = {}
         secondary = self.cfg.get("mapping2")
         enabled = getattr(self, "color2_enabled", None)
-        if isinstance(secondary, dict) and enabled is not None and enabled.get():
+        geometry = self.cfg.get("zones2")
+        separate = isinstance(geometry, dict) and enabled is not None and enabled.get()
+        if not separate and isinstance(secondary, dict) and enabled is not None and enabled.get():
             for name, second in secondary.items():
                 first = mapping.get(name, name)
                 if first == second:
@@ -176,7 +178,7 @@ class ZonesMixin:
                     mapping[name] = second
                 if first != "(None)" or second != "(None)":
                     labels[name] = f"1:{first if first != '(None)' else '—'} / 2:{second if second != '(None)' else '—'}"
-        return render_zone_overlay(
+        result = render_zone_overlay(
             frame, self.cfg['zones'], mapping, active,
             labels=labels,
             opacity=self.zone_opacity.get(),
@@ -188,3 +190,12 @@ class ZonesMixin:
             shuffle_enabled=self.shuffle_enabled.get(),
             artwork_cache=self._zone_thumbnail_cache,
         )
+        if separate:
+            from anything_plays.zone_rendering import render_secondary_geometry
+            secondary_active = {
+                item[1] for item in active
+                if isinstance(item, tuple) and len(item) == 2 and item[0] == "secondary"
+            } if isinstance(active, (set, frozenset, list, tuple)) else set()
+            result = render_secondary_geometry(result, geometry,
+                secondary if isinstance(secondary, dict) else mapping, secondary_active)
+        return result

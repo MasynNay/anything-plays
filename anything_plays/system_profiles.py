@@ -85,7 +85,8 @@ def fit_to_grid(profile, system):
     """
     names = enabled_zones(profile, system)
     secondary = profile.get("mapping2")
-    if profile.get("color2_enabled") is True and isinstance(secondary, dict):
+    if (profile.get("color2_enabled") is True and isinstance(secondary, dict)
+            and not isinstance(profile.get("zones2"), dict)):
         names = [name for name in BUTTONS_BY_SYSTEM[system]
                  if name in names or secondary.get(name, DISABLED_MAPPING) != DISABLED_MAPPING]
     if profile.get("shuffle_enabled", True):
@@ -142,7 +143,7 @@ def normalize(system, profile, base):
 
     # Unknown top-level settings may belong to an older or newer UI version.
     for key, value in profile.items():
-        if key not in ("zones", "mapping", "mapping2", "cross_color_guard"):
+        if key not in ("zones", "mapping", "mapping2", "zones2", "cross_color_guard", "press_confirmation_frames"):
             result[key] = copy.deepcopy(value)
 
     zones = profile.get("zones", {})
@@ -159,6 +160,14 @@ def normalize(system, profile, base):
             if mapping.get(button) in allowed:
                 result["mapping"][button] = mapping[button]
 
+    # Independent geometry is a complete console-specific map.
+    secondary_zones = profile.get("zones2")
+    if (isinstance(secondary_zones, dict)
+            and set(secondary_zones) == set(result["mapping"])
+            and all(_valid_rectangle(rect) for rect in secondary_zones.values())):
+        result["zones2"] = {name: list(secondary_zones[name])
+                            for name in result["mapping"]}
+
     # An absent or invalid secondary mapping inherits the primary layout.
     # Only a validated explicit mapping activates independent routing.
     secondary = profile.get("mapping2")
@@ -171,9 +180,11 @@ def normalize(system, profile, base):
                 for name in result["mapping"]
             }
 
-    # Preserve legacy exports: absent/false guard needs no optional field.
     if profile.get("cross_color_guard") is True:
         result["cross_color_guard"] = True
+    frames = profile.get("press_confirmation_frames")
+    if type(frames) is int and 2 <= frames <= 5:
+        result["press_confirmation_frames"] = frames
 
     # Never let a malformed imported color/profile silently enable player 2
     # or flood the camera driver. Older profiles inherit safe defaults.

@@ -327,6 +327,7 @@ class GameplayMixin:
         """
         self._pending_object_controls = False
         self.armed = False
+        self._press_confirmation = None
         try:
             self.emu.disarm()
         except Exception:
