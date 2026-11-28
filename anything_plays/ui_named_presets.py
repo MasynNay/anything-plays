@@ -151,10 +151,18 @@ def layout_preview(system, profile):
     """Return visible normalized rectangles and mapped labels, never artwork."""
     normalized = normalize(system, profile, DEFAULT)
     names = enabled_zones(normalized, system)
+    secondary = normalized.get("mapping2") if normalized.get("color2_enabled") else None
+    mapping = normalized["mapping"]
+    if secondary:
+        from anything_plays.system_profiles import BUTTONS_BY_SYSTEM, DISABLED_MAPPING
+        names = [name for name in BUTTONS_BY_SYSTEM[system]
+                 if name in names or secondary[name] != DISABLED_MAPPING]
     if normalized.get("shuffle_enabled", True):
         names.append("Shuffle")
     return tuple(
-        (name, normalized["mapping"].get(name, name),
+        (name, (f"1:{mapping[name]} / 2:{secondary[name]}"
+                if secondary and name in secondary and mapping[name] != secondary[name]
+                else mapping.get(name, name)),
          tuple(normalized["zones"][name]))
         for name in names
     )
