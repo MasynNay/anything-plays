@@ -156,6 +156,11 @@ class CalibrationMixin:
             command=self._calibration_begin_stability,
             style="Compact.TButton",
         ).pack(anchor="w", pady=(9, 0))
+        ttk.Button(
+            diagnostics, text="Open sample tuning lab",
+            command=self._calibration_open_sample_lab,
+            style="Compact.TButton",
+        ).pack(anchor="w", pady=(6, 0))
         self._calibration_stability_status = tk.StringVar(
             master=window,
             value="Optional: hold your sampled target still to measure "
@@ -185,6 +190,20 @@ class CalibrationMixin:
         self._calibration_next.pack(side="right")
         self._calibration_render_step()
         self._calibration_refresh()
+
+    def _calibration_open_sample_lab(self):
+        from anything_plays.ui_calibration_sample_lab import show_calibration_sample_lab
+        return show_calibration_sample_lab(self)
+
+    def _calibration_discard_sample_lab(self):
+        parent = getattr(self, "_calibration_window", None)
+        lab = getattr(parent, "_sample_lab", None)
+        if lab is not None:
+            parent._sample_lab = None
+            try:
+                lab.destroy()
+            except tk.TclError:
+                pass
 
     def _calibration_capture_original(self):
         """Snapshot both the live editor and disk prior to camera calibration."""
@@ -308,6 +327,7 @@ class CalibrationMixin:
         """Drop stale observations after camera stop, switch or reconnect."""
         if getattr(self, "_calibration_window", None) is None:
             return
+        CalibrationMixin._calibration_discard_sample_lab(self)
         self._calibration_sampled = False
         self._calibration_history.clear()
         CalibrationMixin._calibration_reset_stability(
@@ -323,6 +343,7 @@ class CalibrationMixin:
         """Invoked by the primary-color click handler, never by a thread."""
         if getattr(self, "_calibration_window", None) is None:
             return
+        CalibrationMixin._calibration_discard_sample_lab(self)
         self._calibration_sampled = True
         self._calibration_history.clear()
         CalibrationMixin._calibration_reset_stability(
