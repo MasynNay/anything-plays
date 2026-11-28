@@ -1,6 +1,4 @@
 """Independent secondary detection limits and read-only sample analysis."""
-import cv2
-
 SECONDARY_FIELDS = frozenset(("tolerance", "min_area", "max_targets"))
 
 
@@ -31,6 +29,7 @@ def sample_detection(frame, primary_rgb, secondary_rgb, primary, candidate, *, g
     Return only aggregate counts. Never mutate the caller's frame, store pixels,
     dispatch inputs, write files or open a camera.
     """
+    import cv2
     from anything_plays.tracking import locate_targets, suppress_cross_color_overlap
     if (frame is None or getattr(frame, "ndim", 0) != 3
             or frame.shape[2] != 3 or not frame.size
