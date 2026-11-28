@@ -103,6 +103,27 @@ class SceneWindowTests(unittest.TestCase):
         self.button("Undo scene").invoke()
         self.assertEqual(self.app._stream_options["layout"], "Game only")
 
+    def test_overlay_starters_preview_two_layers_and_apply_swap(self):
+        for name, layout, swap in (
+            ("Gameplay with camera inset", "Overlay bottom right", False),
+            ("Camera with gameplay inset", "Overlay top right", True),
+        ):
+            self.select(name)
+            canvas = next(w for w in descendants(self.window) if isinstance(w, tk.Canvas))
+            rectangles = [item for item in canvas.find_all()
+                          if canvas.type(item) == "rectangle"]
+            self.assertEqual(len(rectangles), 2)
+            a,b,c,d = canvas.coords(rectangles[0])
+            x,y,u,v = canvas.coords(rectangles[1])
+            self.assertTrue(a < x < u < c and b < y < v < d)
+            with patch("anything_plays.ui_stream_scenes.messagebox.askyesno", return_value=True):
+                self.button("Apply scene").invoke()
+            self.assertEqual(self.app._stream_options["layout"], layout)
+            self.assertEqual(self.app._stream_vars["layout"].get(), layout)
+            self.assertEqual(self.app._stream_vars["swap_screens"].get(), swap)
+        self.button("Undo scene").invoke()
+        self.assertEqual(self.app._stream_options["layout"], "Overlay bottom right")
+
     def test_closing_controls_destroys_scene_window(self):
         self.app._close_stream_controls()
         self.assertFalse(self.window.winfo_exists())

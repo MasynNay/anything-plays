@@ -97,6 +97,10 @@ The next creator increment adds **Game only** and **Camera only** arrangements a
 
 Acceptance: single-source geometry and pixel-isolation checks, source visibility transitions during capture, existing dual-screen pixel/cache regressions, real Tk scene preview and undo, four-platform source QA and Stream Mode endurance. Physical OBS capture remains a separate acceptance requirement.
 
+The picture-in-picture increment adds four anchored inset arrangements (top left, top right, bottom left and bottom right). The primary source fills the main framed display, with the secondary source composited above it; swap selects the primary source. The existing main-share slider controls the inset inversely, with bounded minimum dimensions on smaller windows. Moving between inset corners preserves manually resized capture dimensions. Two new creator starters provide gameplay with camera inset and camera with gameplay inset. The existing settings-only scene format is retained; older saved scenes remain valid in the new app. The inset can cover primary content, so select a corner appropriate for the game. The overlapping panels use ordered painting rather than the disjoint-panel static chassis optimization; no measured performance gain is claimed.
+
+Acceptance: bounded geometry across supported render sizes, both source orders, opaque missing-source placeholders, pixel equivalence with and without resize caches, hidden-source transitions, actual Tk scene preview/apply/Undo and the existing four-platform source/cadence regressions. Physical OBS capture and device usability remain outstanding.
+
 Follow-on roadmap: richer per-setting change summaries, measured accessibility usability improvements, further creator capture customization and multiplayer mapping. No account, server or automatic upload is required. This increment does not yet include a community catalog or sync service.
 
 ## Future ideas — not committed

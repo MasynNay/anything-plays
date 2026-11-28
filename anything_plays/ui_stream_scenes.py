@@ -7,7 +7,7 @@ from anything_plays.named_presets import validate_name
 from anything_plays.stream_scenes import (
     SceneStore, STARTERS, starter_scene, import_scene, export_scene,
 )
-from anything_plays.ui_stream import stream_panel_boxes, stream_layout_sources
+from anything_plays.ui_stream import stream_panel_boxes, stream_layout_sources, OVERLAY_LAYOUTS
 
 
 def show_stream_scenes(app):
@@ -85,8 +85,12 @@ def show_stream_scenes(app):
                 width=max(1, scene["border_width"]*scale))
             canvas.create_text(ox+(x0+x1)*scale/2, oy+(y0+y1)*scale/2,
                                text=name, fill=palette[2])
+        share = (f"Primary share control {scene['game_size']}% (inverse inset size)"
+                 if scene["layout"] in OVERLAY_LAYOUTS else
+                 f"First panel share {scene['game_size']}%" if len(names) == 2 else
+                 "Single source")
         detail.set(f"{scene['layout']} · {scene['frame_rate']} · "
-                   f"Game share {scene['game_size']}% · {scene['theme']}\n"
+                   f"{share} · {scene['theme']}\n"
                    + ("Headers shown" if scene["show_labels"] else "Headers hidden")
                    + " · schematic preview only")
 

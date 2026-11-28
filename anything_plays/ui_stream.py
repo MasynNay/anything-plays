@@ -22,7 +22,9 @@ from tkinter import colorchooser, ttk
 import cv2
 from PIL import Image, ImageDraw, ImageFont, ImageTk
 
-LAYOUTS = ("DS stacked", "Side by side", "Game only", "Camera only")
+OVERLAY_LAYOUTS = ("Overlay top left", "Overlay top right",
+                   "Overlay bottom left", "Overlay bottom right")
+LAYOUTS = ("DS stacked", "Side by side", "Game only", "Camera only", *OVERLAY_LAYOUTS)
 
 
 def stream_layout_sources(layout):
@@ -313,8 +315,25 @@ def stream_panel_boxes(size, layout="DS stacked", game_size=53):
     bottom = max(20, height // 30)
     gap = max(18, min(width, height) // 26)
     share = max(30, min(70, int(game_size))) / 100
+    main = (edge, edge + header, width - edge, height - edge - bottom)
     if len(stream_layout_sources(layout)) == 1:
-        return ((edge, edge + header, width - edge, height - edge - bottom),)
+        return (main,)
+    if layout in OVERLAY_LAYOUTS:
+        # The existing share slider controls the overlay inversely: 70%
+        # primary share gives the smallest inset; 30% the largest.
+        x0, y0, x1, y1 = main
+        pad = max(12, min(width, height) // 32)
+        inner_w, inner_h = x1-x0-2*pad, y1-y0-2*pad
+        fraction = (1-share) / 2
+        # Bound both axes independently so even an ultrawide, short
+        # capture keeps distinct top/bottom anchors and a usable inset.
+        inset_w = min(inner_w, max(116, round(inner_w*fraction)),
+                      max(116, round(inner_h*.75*4/3)))
+        inset_h = min(max(100, round(inner_h*.75)),
+                      max(100, round(inset_w*.75)))
+        left = x0+pad if layout.endswith("left") else x1-pad-inset_w
+        top = y0+pad if "top" in layout else y1-pad-inset_h
+        return (main, (left, top, left+inset_w, top+inset_h))
     if layout == "Side by side":
         usable = width - edge * 2 - gap
         a = max(100, round(usable * share))
@@ -569,6 +588,7 @@ def _draw_stream_chassis(width, height, options, palette, screens, fits):
     painter.text((edge + 4, edge // 2 + 3), "ANYTHING PLAYS  /  STREAM DECK",
                  fill=foreground, font=title_font)
     painter.text((width - edge - 104, edge // 2 + 7),
+                 "PIP DISPLAY" if options["layout"] in OVERLAY_LAYOUTS else
                  "DUAL DISPLAY" if len(screens) == 2 else "SINGLE DISPLAY",
                  fill=line, font=micro)
     boxes = stream_panel_boxes(
@@ -602,11 +622,15 @@ def _draw_stream_chassis(width, height, options, palette, screens, fits):
                          else "BOTTOM SCREEN" if options["layout"] == "DS stacked"
                          and index == 1 else name,
                          fill=foreground, font=label_font)
-            # Status is factual, not a fake recording indicator.
+            # The inset has limited space. Keep its status legible without
+            # spilling text onto the primary source.
             status_box = painter.textbbox((0, 0), status, font=micro)
-            painter.text((max(inner[0] + 85,
-                              inner[2] - (status_box[2]-status_box[0]) - 10),
-                          inner[1] + 6), status, fill=line, font=micro)
+            status_width = status_box[2]-status_box[0]
+            if (options["layout"] not in OVERLAY_LAYOUTS or index == 0
+                    or inner[2]-inner[0] >= status_width+95):
+                painter.text((max(inner[0] + 85,
+                                  inner[2] - status_width - 10),
+                              inner[1] + 6), status, fill=line, font=micro)
         video = (
             inner[0] + 4, inner[1] + label_height + 4,
             inner[2] - 4, inner[3] - 4,
@@ -619,7 +643,14 @@ def _draw_stream_chassis(width, height, options, palette, screens, fits):
             elif placeholder is not None:
                 # A neutral, truthful placeholder until a live source exists.
                 msg = placeholder
+                if options["layout"] in OVERLAY_LAYOUTS and index == 1:
+                    # Short, truthful fallback for a tiny overlay. Never
+                    # draw a long centered message across the main image.
+                    msg = "WAITING" if name == "CAMERA" and status == "CAMERA WAITING" else "OFF" if name == "CAMERA" else "NO GAME"
                 box = painter.textbbox((0, 0), msg, font=label_font)
+                if (options["layout"] in OVERLAY_LAYOUTS and index == 1
+                        and box[2]-box[0] > video[2]-video[0]):
+                    continue
                 cx = (video[0] + video[2] - (box[2]-box[0])) // 2
                 cy = (video[1] + video[3] - (box[3]-box[1])) // 2
                 painter.text((cx, cy), msg, fill=foreground, font=label_font)
@@ -704,7 +735,9 @@ def compose_stream_output(game, camera, *, size, settings, themes,
     # while the other screen animates. Keep the ordered painter for narrow
     # side-by-side placeholders, which can extend horizontally into a
     # neighboring panel, and for a fully idle output (no live source).
-    cacheable = (
+    # Overlapping PIP panels MUST use the ordered painter. Pasting the
+    # primary frame onto a prebuilt chassis would cover the inset chrome.
+    cacheable = options["layout"] not in OVERLAY_LAYOUTS and (
         all(fitted is not None for fitted in fits)
         or (options["layout"] == "DS stacked"
             and any(fitted is not None for fitted in fits))
@@ -851,7 +884,7 @@ class StreamMixin:
             var.trace_add("write", lambda *_: self._stream_controls_changed())
         for name, title, low, high in (
             ("border_width", "Border thickness", 2, 16),
-            ("game_size", "Game screen share (%)", 30, 70),
+            ("game_size", "Main screen share (%)", 30, 70),
         ):
             row = ttk.Frame(root)
             row.pack(fill="x", pady=4)
@@ -894,7 +927,8 @@ class StreamMixin:
             root,
             text="Resize the output window directly. Stream Mode mirrors your "
                  "current game and camera; it never launches another device. "
-                 "Swap and game share apply to dual-screen layouts.",
+                 "For overlays, increasing main share shrinks the inset. "
+                 "Swap changes the primary source. Single-source layouts ignore both.",
             style="Helper.TLabel", wraplength=360,
         ).pack(fill="x", pady=(7, 0))
         actions = ttk.Frame(root)
@@ -1023,8 +1057,12 @@ class StreamMixin:
                     except Exception:
                         self._stream_resize_cache = None
             self._stream_blank_output()
-        if self._stream_options["layout"] != previous_layout:
-            # Present a natural portrait/landscape capture window on layout
+        if (self._stream_options["layout"] != previous_layout
+                and not (previous_layout in OVERLAY_LAYOUTS
+                         and self._stream_options["layout"] in OVERLAY_LAYOUTS)):
+            # Moving an inset to another corner must not reset the manually
+            # sized OBS capture window. For other arrangement changes,
+            # present a natural portrait/landscape capture window on layout
             # change. Manual resizing afterwards remains fully supported.
             popup = getattr(self, "_stream_output_window", None)
             if popup is not None:
