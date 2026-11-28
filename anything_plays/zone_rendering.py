@@ -126,3 +126,33 @@ def render_zone_overlay(frame, zones, mapping, active, *, opacity, size, style, 
                            width=stroke)
     rgba = Image.alpha_composite(rgba, overlay)
     return cv2.cvtColor(np.asarray(rgba.convert('RGB')), cv2.COLOR_RGB2BGR)
+
+
+def render_secondary_geometry(frame, zones, mapping, active):
+    """Draw a distinct secondary outline over the primary preview.
+
+    Geometry is normalized; no artwork, camera changes or input side effects.
+    Use short color-2 labels, omitting text that cannot fit its rectangle.
+    """
+    height, width = frame.shape[:2]
+    result = frame.copy()
+    for name, (x0, y0, x1, y1) in zones.items():
+        action = mapping.get(name, name)
+        if action == DISABLED_MAPPING:
+            continue
+        left, top = max(0, round(x0*width)), max(0, round(y0*height))
+        right, bottom = min(width-1, round(x1*width)), min(height-1, round(y1*height))
+        if right-left < 3 or bottom-top < 3:
+            continue
+        color = (220, 65, 255) if name in active else (180, 100, 220)
+        cv2.rectangle(result, (left, top), (right, bottom), color,
+                      3 if name in active else 1)
+        label = "2:" + action
+        (tw, th), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, .45, 1)
+        if tw+8 <= right-left and th+baseline+8 <= bottom-top:
+            origin = (left+4, bottom-baseline-4)
+            cv2.putText(result, label, origin, cv2.FONT_HERSHEY_SIMPLEX, .45,
+                        (0,0,0), 3, cv2.LINE_AA)
+            cv2.putText(result, label, origin, cv2.FONT_HERSHEY_SIMPLEX, .45,
+                        color, 1, cv2.LINE_AA)
+    return result
