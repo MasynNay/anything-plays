@@ -22,6 +22,8 @@ STARTERS = {
     "Low overhead": ("DS stacked", "15 FPS", 53, False, True),
     "Gameplay only": ("Game only", "30 FPS", 70, False, False),
     "Camera only": ("Camera only", "24 FPS", 30, False, True),
+    "Gameplay with camera inset": ("Overlay bottom right", "30 FPS", 45, False, False),
+    "Camera with gameplay inset": ("Overlay top right", "24 FPS", 45, True, True),
 }
 
 
@@ -33,7 +35,9 @@ def strict_scene(options, themes):
     }:
         raise ValueError("Unexpected or missing scene fields.")
     for key, allowed in (
-        ("layout", ("DS stacked", "Side by side", "Game only", "Camera only")),
+        ("layout", ("DS stacked", "Side by side", "Game only", "Camera only",
+                    "Overlay top left", "Overlay top right",
+                    "Overlay bottom left", "Overlay bottom right")),
         ("frame_rate", ("15 FPS", "24 FPS", "30 FPS")),
         ("theme", themes),
     ):
