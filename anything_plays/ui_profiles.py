@@ -683,6 +683,7 @@ class ProfilesMixin:
             f'Mapped controls: {len(imported["mapping"])}\n'
             f'Secondary mappings: {"independent" if "mapping2" in imported else "shared"}\n'
             f'Secondary geometry: {"independent" if "zones2" in imported else "shared"}\n'
+            f'Cross-color overlap guard: {"on" if imported.get("cross_color_guard") is True else "off"}\n'
             f'Appearance theme: {theme or "keep current"}\n'
             f'Format: {"legacy profile (review console carefully)" if legacy else "version 1"}\n\n'
             'This replaces camera controls for the selected console only. '

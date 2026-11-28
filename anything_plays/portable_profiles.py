@@ -30,7 +30,7 @@ _INTEGERS = {
     "zone_opacity": (75, 100),
     "zone_border_width": (2, 16),
 }
-_BOOLEANS = ("color2_enabled", "multi_fish_enabled", "mirror", "shuffle_enabled")
+_BOOLEANS = ("color2_enabled", "multi_fish_enabled", "mirror", "shuffle_enabled", "cross_color_guard")
 _ENUMS = {
     "color2_player": ("Player 1", "Player 2"),
     "camera_input_mode": ("Held while visible", "Pulse (classic)"),

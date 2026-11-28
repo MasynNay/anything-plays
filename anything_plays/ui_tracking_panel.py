@@ -87,6 +87,41 @@ def _open_secondary_zones(app):
     return show_secondary_zones(app)
 
 
+def _configure_overlap_guard(app):
+    from tkinter import messagebox
+    from anything_plays.portable_profiles import make_bundle
+    if getattr(app, "_calibration_window", None) is not None:
+        messagebox.showinfo("Cross-color overlap guard", "Finish calibration first.", parent=app.root)
+        return
+    system = app.system_key.get()
+    active = app.cfg.get("cross_color_guard") is True
+    choice = messagebox.askyesnocancel(
+        "Cross-color overlap guard",
+        f"Currently {'ON' if active else 'OFF'}.\n\n"
+        "When two color detections strongly overlap, suppress both instead "
+        "of sending potentially accidental actions. Close or overlapping "
+        "real targets can also be suppressed. This is not object identity tracking.\n\n"
+        "Yes: enable protection. No: use existing tracking. Cancel: keep current.",
+        parent=app.root,
+    )
+    if choice is None or choice == active:
+        return
+    if (app.system_key.get() != system
+            or getattr(app, "_calibration_window", None) is not None):
+        return
+    try:
+        app.read_settings()
+        profile = make_bundle(system, app.cfg)["profile"]
+        if choice:
+            profile["cross_color_guard"] = True
+        else:
+            profile.pop("cross_color_guard", None)
+        app.apply_portable_controls(system, profile)
+    except (OSError, ValueError, TypeError, tk.TclError):
+        messagebox.showerror("Cross-color overlap guard",
+                             "Could not update tracking settings.", parent=app.root)
+
+
 def build_tracking_panel(app, right):
     """Build primary/secondary object, input, zones and advanced settings."""
     app.mirror = tk.BooleanVar()
@@ -164,6 +199,11 @@ def build_tracking_panel(app, right):
     ttk.Button(
         app.secondary_color_controls, text="Draw secondary zones…",
         command=lambda: _open_secondary_zones(app),
+    ).pack(fill="x", pady=(5, 0))
+
+    ttk.Button(
+        app.secondary_color_controls, text="Cross-color overlap guard…",
+        command=lambda: _configure_overlap_guard(app),
     ).pack(fill="x", pady=(5, 0))
 
     behavior = _section(

@@ -7,6 +7,8 @@ on:
       - 'anything_plays/ui_secondary_zones.py'
       - 'tests/test_v331_independent_secondary_zones.py'
       - 'anything_plays/ui_camera.py'
+      - 'anything_plays/tracking.py'
+      - 'tests/test_v331_cross_color_guard.py'
       - 'anything_plays/system_profiles.py'
       - 'anything_plays/portable_profiles.py'
       - 'anything_plays/ui_zones.py'
@@ -44,6 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m unittest discover -s tests -p 'test_v331_independent_secondary_mapping.py' -v
+          python -m unittest discover -s tests -p 'test_v331_cross_color_guard.py' -v
           python -m unittest discover -s tests -p 'test_v331_independent_secondary_zones.py' -v
           python -m unittest discover -s tests -p 'test_v30_multi_fish_qol.py' -v
           python -m unittest discover -s tests -p 'test_v33_camera_generation.py' -v

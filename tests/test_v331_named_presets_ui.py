@@ -116,14 +116,21 @@ class NamedPresetWindowTests(unittest.TestCase):
         from anything_plays.ui_secondary_zones import show_secondary_zones
         import copy
         old_zones = copy.deepcopy(self.app.cfg["zones"])
+        # Transient children of a withdrawn root never map on X11.
+        # Map the parent and process actual window events before dragging.
+        self.root.deiconify()
+        self.root.update()
         editor = show_secondary_zones(self.app)
-        self.root.update_idletasks()
+        self.root.update()
+        self.assertTrue(editor.winfo_viewable())
         check = next(w for w in descendants(editor) if isinstance(w, ttk.Checkbutton))
         check.invoke()
         combo = next(w for w in descendants(editor) if isinstance(w, ttk.Combobox))
         combo.set("A")
         canvas = next(w for w in descendants(editor) if isinstance(w, tk.Canvas))
         width, height = canvas.winfo_width(), canvas.winfo_height()
+        self.assertGreater(width, 100)
+        self.assertGreater(height, 100)
         canvas.event_generate("<ButtonPress-1>", x=round(width*.2), y=round(height*.2))
         canvas.event_generate("<ButtonRelease-1>", x=round(width*.6), y=round(height*.7))
         apply = next(w for w in descendants(editor)

@@ -143,7 +143,7 @@ def normalize(system, profile, base):
 
     # Unknown top-level settings may belong to an older or newer UI version.
     for key, value in profile.items():
-        if key not in ("zones", "mapping", "mapping2", "zones2"):
+        if key not in ("zones", "mapping", "mapping2", "zones2", "cross_color_guard"):
             result[key] = copy.deepcopy(value)
 
     zones = profile.get("zones", {})
@@ -179,6 +179,9 @@ def normalize(system, profile, base):
                 name: secondary.get(name, result["mapping"][name])
                 for name in result["mapping"]
             }
+
+    if profile.get("cross_color_guard") is True:
+        result["cross_color_guard"] = True
 
     # Never let a malformed imported color/profile silently enable player 2
     # or flood the camera driver. Older profiles inherit safe defaults.

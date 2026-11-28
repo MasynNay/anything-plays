@@ -13,7 +13,7 @@ from PIL import Image, ImageTk
 
 from anything_plays.cameras import discover
 from anything_plays.system_profiles import DISABLED_MAPPING
-from anything_plays.tracking import locate_target, locate_targets, zone_at
+from anything_plays.tracking import locate_target, locate_targets, zone_at, suppress_cross_color_overlap
 from anything_plays.libretro_input import TWO_PLAYER_SYSTEMS
 
 
@@ -687,6 +687,9 @@ class CameraMixin:
                 tol, area, max_targets=limit, hsv=hsv,
             ) if self.color2_enabled.get() else []
         )
+        suppressed = 0
+        if self.cfg.get("cross_color_guard") is True and primary and secondary:
+            primary, secondary, suppressed = suppress_cross_color_overlap(primary, secondary)
         mapping = {name: var.get() for name, var in self.mapping_vars.items()}
         secondary_mapping = self.cfg.get("mapping2")
         if not isinstance(secondary_mapping, dict):
@@ -810,6 +813,8 @@ class CameraMixin:
                     f'P1: {", ".join(sorted(buttons[0])) or "idle"} · '
                     f'P2: {", ".join(sorted(buttons[1])) or "idle"}'
                 )
+            if suppressed:
+                message += f" · Overlap guard: {suppressed} ambiguous detections suppressed"
             try:
                 if self.action.get() != message:
                     self.action.set(message)
