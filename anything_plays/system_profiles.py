@@ -84,6 +84,10 @@ def fit_to_grid(profile, system):
     rectangles so they can be enabled again without losing their positions.
     """
     names = enabled_zones(profile, system)
+    secondary = profile.get("mapping2")
+    if profile.get("color2_enabled") is True and isinstance(secondary, dict):
+        names = [name for name in BUTTONS_BY_SYSTEM[system]
+                 if name in names or secondary.get(name, DISABLED_MAPPING) != DISABLED_MAPPING]
     if profile.get("shuffle_enabled", True):
         names.append("Shuffle")
     if not names:
