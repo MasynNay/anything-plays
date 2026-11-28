@@ -139,6 +139,17 @@ class SceneApplicationTests(unittest.TestCase):
         self.app._stream_options_updated.assert_called_once_with(force_camera_snapshot=False)
         self.app._stream_output_window.geometry.assert_not_called()
 
+    def test_overlay_corner_change_preserves_manual_window_size(self):
+        first = dict(DEFAULT_STREAM, layout="Overlay bottom right")
+        self.assertTrue(self.app.apply_stream_scene(first))
+        self.app._stream_output_window.geometry.reset_mock()
+        self.app._stream_options_updated.reset_mock()
+        second = dict(first, layout="Overlay top left", game_size=65)
+        self.assertTrue(self.app.apply_stream_scene(second))
+        self.assertEqual(self.app._stream_options, second)
+        self.app._stream_output_window.geometry.assert_not_called()
+        self.app._stream_options_updated.assert_called_once_with(force_camera_snapshot=False)
+
     def test_invalid_or_closed_scene_never_updates(self):
         with self.assertRaises(ValueError):
             self.app.apply_stream_scene(dict(DEFAULT_STREAM, game_size=100))
