@@ -91,6 +91,18 @@ class SceneWindowTests(unittest.TestCase):
         self.assertEqual(self.app._stream_options, DEFAULT_STREAM)
         self.app._stream_options_updated.assert_not_called()
 
+    def test_single_source_starters_preview_one_panel_and_apply(self):
+        for name, layout in (("Gameplay only", "Game only"), ("Camera only", "Camera only")):
+            self.select(name)
+            canvas = next(w for w in descendants(self.window) if isinstance(w, tk.Canvas))
+            self.assertEqual(sum(canvas.type(item) == "rectangle" for item in canvas.find_all()), 1)
+            with patch("anything_plays.ui_stream_scenes.messagebox.askyesno", return_value=True):
+                self.button("Apply scene").invoke()
+            self.assertEqual(self.app._stream_options["layout"], layout)
+            self.assertEqual(self.app._stream_vars["layout"].get(), layout)
+        self.button("Undo scene").invoke()
+        self.assertEqual(self.app._stream_options["layout"], "Game only")
+
     def test_closing_controls_destroys_scene_window(self):
         self.app._close_stream_controls()
         self.assertFalse(self.window.winfo_exists())
