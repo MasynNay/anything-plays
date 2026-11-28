@@ -38,7 +38,7 @@ _ENUMS = {
     "zone_label_position": ("Center", "Top-left"),
 }
 _COLORS = ("rgb", "rgb2")
-_ALLOWED = frozenset((*_INTEGERS, *_BOOLEANS, *_ENUMS, *_COLORS, "zones", "mapping", "mapping2"))
+_ALLOWED = frozenset((*_INTEGERS, *_BOOLEANS, *_ENUMS, *_COLORS, "zones", "mapping", "mapping2", "zones2"))
 
 
 def _rectangle(value):
@@ -114,6 +114,14 @@ def sanitize_profile(system, profile, *, legacy=False):
             raise ValueError(f"Invalid button mapping for {name!r}.")
         clean_mapping[name] = action
     clean["mapping"] = clean_mapping
+    if "zones2" in profile:
+        secondary_zones = profile["zones2"]
+        if (not isinstance(secondary_zones, dict)
+                or set(secondary_zones) != allowed
+                or not all(_rectangle(rect) for rect in secondary_zones.values())):
+            raise ValueError("Invalid independent secondary geometry.")
+        clean["zones2"] = {name: list(secondary_zones[name])
+                           for name in BUTTONS_BY_SYSTEM[system]}
     if "mapping2" in profile:
         secondary = profile["mapping2"]
         if not isinstance(secondary, dict) or not secondary:
