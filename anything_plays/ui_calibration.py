@@ -156,6 +156,11 @@ class CalibrationMixin:
             command=self._calibration_begin_stability,
             style="Compact.TButton",
         ).pack(anchor="w", pady=(9, 0))
+        ttk.Button(
+            diagnostics, text="Open sample tuning lab",
+            command=self._calibration_open_sample_lab,
+            style="Compact.TButton",
+        ).pack(anchor="w", pady=(6, 0))
         self._calibration_stability_status = tk.StringVar(
             master=window,
             value="Optional: hold your sampled target still to measure "
@@ -185,6 +190,10 @@ class CalibrationMixin:
         self._calibration_next.pack(side="right")
         self._calibration_render_step()
         self._calibration_refresh()
+
+    def _calibration_open_sample_lab(self):
+        from anything_plays.ui_calibration_sample_lab import show_calibration_sample_lab
+        return show_calibration_sample_lab(self)
 
     def _calibration_capture_original(self):
         """Snapshot both the live editor and disk prior to camera calibration."""
