@@ -1053,8 +1053,12 @@ class StreamMixin:
                     except Exception:
                         self._stream_resize_cache = None
             self._stream_blank_output()
-        if self._stream_options["layout"] != previous_layout:
-            # Present a natural portrait/landscape capture window on layout
+        if (self._stream_options["layout"] != previous_layout
+                and not (previous_layout in OVERLAY_LAYOUTS
+                         and self._stream_options["layout"] in OVERLAY_LAYOUTS)):
+            # Moving an inset to another corner must not reset the manually
+            # sized OBS capture window. For other arrangement changes,
+            # present a natural portrait/landscape capture window on layout
             # change. Manual resizing afterwards remains fully supported.
             popup = getattr(self, "_stream_output_window", None)
             if popup is not None:
