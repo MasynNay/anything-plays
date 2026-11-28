@@ -77,6 +77,11 @@ def _toggle_panel(frame, enabled):
         frame.pack_forget()
 
 
+def _open_secondary_mapping(app):
+    from anything_plays.ui_secondary_mapping import show_secondary_mapping
+    return show_secondary_mapping(app)
+
+
 def build_tracking_panel(app, right):
     """Build primary/secondary object, input, zones and advanced settings."""
     app.mirror = tk.BooleanVar()
@@ -148,9 +153,7 @@ def build_tracking_panel(app, right):
 
     ttk.Button(
         app.secondary_color_controls, text="Independent secondary mappings…",
-        command=lambda: __import__(
-            "anything_plays.ui_secondary_mapping", fromlist=["show_secondary_mapping"]
-        ).show_secondary_mapping(app),
+        command=lambda: _open_secondary_mapping(app),
     ).pack(fill="x", pady=(8, 0))
 
     behavior = _section(
