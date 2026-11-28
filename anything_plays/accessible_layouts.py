@@ -38,6 +38,7 @@ def build_layout(system, key, current):
     # Built-in layouts replace both mapping schemes so their advertised
     # enabled/disabled zone set also holds for the secondary object.
     profile.pop("mapping2", None)
+    profile.pop("zones2", None)
     if key in ("movement", "actions", "adventure"):
         # Deliberately non-overlapping large targets. Inactive zones keep
         # their default geometry for later remapping but cannot trigger.
@@ -92,6 +93,7 @@ def layout_changes(system, current, proposed):
     secondary_changes = tuple(name for name in names
                               if before_secondary[name] != after_secondary[name])
     return {
+        "secondary_geometry_changed": before.get("zones2") != after.get("zones2"),
         "secondary_changes": secondary_changes,
         "secondary_mode_changed": ("mapping2" in before) != ("mapping2" in after),
         "disabled": disabled, "enabled": enabled, "remapped": remapped,
