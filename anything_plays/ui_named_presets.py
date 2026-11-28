@@ -159,18 +159,26 @@ def layout_preview(system, profile):
     names = enabled_zones(normalized, system)
     secondary = normalized.get("mapping2") if normalized.get("color2_enabled") else None
     mapping = normalized["mapping"]
-    if secondary:
-        from anything_plays.system_profiles import BUTTONS_BY_SYSTEM, DISABLED_MAPPING
+    geometry = normalized.get("zones2") if normalized.get("color2_enabled") else None
+    from anything_plays.system_profiles import BUTTONS_BY_SYSTEM, DISABLED_MAPPING
+    if secondary and not geometry:
         names = [name for name in BUTTONS_BY_SYSTEM[system]
                  if name in names or secondary[name] != DISABLED_MAPPING]
     if normalized.get("shuffle_enabled", True):
         names.append("Shuffle")
-    return tuple(
+    primary_rows = tuple(
         (name, (f"1:{mapping[name]} / 2:{secondary[name]}"
-                if secondary and name in secondary and mapping[name] != secondary[name]
+                if not geometry and secondary and name in secondary and mapping[name] != secondary[name]
                 else mapping.get(name, name)),
          tuple(normalized["zones"][name]))
         for name in names
+    )
+    if not geometry:
+        return primary_rows
+    secondary = secondary or mapping
+    return primary_rows + tuple(
+        ("2:" + name, secondary[name], tuple(geometry[name]))
+        for name in BUTTONS_BY_SYSTEM[system] if secondary[name] != DISABLED_MAPPING
     )
 
 
@@ -181,7 +189,7 @@ def _draw_layout(canvas, system, profile, palette):
         return
     for name, action, (x0, y0, x1, y1) in layout_preview(system, profile):
         coords = (4 + 192*x0, 4 + 112*y0, 4 + 192*x1, 4 + 112*y1)
-        canvas.create_rectangle(*coords, outline=palette[3], width=1)
+        canvas.create_rectangle(*coords, outline="#d86fc8" if name.startswith("2:") else palette[3], width=1)
         label = name if action == name else f"{name} → {action}"
         if coords[2] - coords[0] >= 26 and coords[3] - coords[1] >= 14:
             canvas.create_text((coords[0]+coords[2])/2, (coords[1]+coords[3])/2,
