@@ -893,7 +893,8 @@ class StreamMixin:
         ttk.Label(
             root,
             text="Resize the output window directly. Stream Mode mirrors your "
-                 "current game and camera; it never launches another device.",
+                 "current game and camera; it never launches another device. "
+                 "Swap and game share apply to dual-screen layouts.",
             style="Helper.TLabel", wraplength=360,
         ).pack(fill="x", pady=(7, 0))
         actions = ttk.Frame(root)
