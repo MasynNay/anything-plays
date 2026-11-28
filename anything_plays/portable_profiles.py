@@ -26,6 +26,7 @@ _INTEGERS = {
     "min_area": (5, 50000),
     "hold_frames": (1, 60),
     "cooldown_ms": (50, 10000),
+    "press_confirmation_frames": (1, 5),
     "zone_font_size": (8, 160),
     "zone_opacity": (75, 100),
     "zone_border_width": (2, 16),
