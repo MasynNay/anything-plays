@@ -19,6 +19,8 @@ def _describe_changes(changes):
                        ("remapped", "Remapped")):
         if changes[key]:
             lines.append(label + ": " + ", ".join(changes[key]))
+    if changes.get("secondary_geometry_changed"):
+        lines.append("Secondary zone geometry changes.")
     if changes.get("secondary_mode_changed"):
         lines.append("Secondary mapping mode changes.")
     if changes.get("secondary_changes"):
