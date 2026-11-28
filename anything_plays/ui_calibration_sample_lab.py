@@ -18,6 +18,9 @@ def show_calibration_sample_lab(app):
     if app.cap is None or app.frame is None:
         messagebox.showinfo("Sample tuning lab","Start the camera first.",parent=parent)
         return
+    if not getattr(app,"_calibration_sampled",False):
+        messagebox.showinfo("Sample tuning lab","Sample the primary target color first.",parent=parent)
+        return
     frame = app.frame
     if (getattr(frame,"ndim",0)!=3 or frame.shape[2]!=3 or not frame.size
             or str(frame.dtype)!="uint8" or frame.shape[0]*frame.shape[1]>MAX_SAMPLE_PIXELS):
