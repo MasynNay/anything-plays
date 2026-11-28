@@ -87,6 +87,11 @@ def _open_secondary_zones(app):
     return show_secondary_zones(app)
 
 
+def _open_secondary_detection(app):
+    from anything_plays.ui_secondary_detection import show_secondary_detection
+    return show_secondary_detection(app)
+
+
 def _configure_overlap_guard(app):
     from tkinter import messagebox
     from anything_plays.portable_profiles import make_bundle
@@ -238,6 +243,11 @@ def build_tracking_panel(app, right):
     ttk.Button(
         app.secondary_color_controls, text="Cross-color overlap guard…",
         command=lambda: _configure_overlap_guard(app),
+    ).pack(fill="x", pady=(5, 0))
+
+    ttk.Button(
+        app.secondary_color_controls, text="Tune secondary detection…",
+        command=lambda: _open_secondary_detection(app),
     ).pack(fill="x", pady=(5, 0))
 
     behavior = _section(

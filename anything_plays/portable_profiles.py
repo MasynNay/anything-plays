@@ -39,7 +39,7 @@ _ENUMS = {
     "zone_label_position": ("Center", "Top-left"),
 }
 _COLORS = ("rgb", "rgb2")
-_ALLOWED = frozenset((*_INTEGERS, *_BOOLEANS, *_ENUMS, *_COLORS, "zones", "mapping", "mapping2", "zones2"))
+_ALLOWED = frozenset((*_INTEGERS, *_BOOLEANS, *_ENUMS, *_COLORS, "zones", "mapping", "mapping2", "zones2", "secondary_detection"))
 
 
 def _rectangle(value):
@@ -66,6 +66,9 @@ def sanitize_profile(system, profile, *, legacy=False):
         raise ValueError("Unexpected settings in control profile.")
 
     clean = {}
+    if "secondary_detection" in profile:
+        from anything_plays.secondary_detection import validate_secondary_detection
+        clean["secondary_detection"] = validate_secondary_detection(profile["secondary_detection"])
     for key, (low, high) in _INTEGERS.items():
         if key in profile:
             value = profile[key]
