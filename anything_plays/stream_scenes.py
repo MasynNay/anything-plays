@@ -20,6 +20,8 @@ STARTERS = {
     "Camera spotlight": ("Side by side", "24 FPS", 30, False, True),
     "Clean gameplay": ("Side by side", "30 FPS", 70, False, False),
     "Low overhead": ("DS stacked", "15 FPS", 53, False, True),
+    "Gameplay only": ("Game only", "30 FPS", 70, False, False),
+    "Camera only": ("Camera only", "24 FPS", 30, False, True),
 }
 
 
@@ -31,7 +33,7 @@ def strict_scene(options, themes):
     }:
         raise ValueError("Unexpected or missing scene fields.")
     for key, allowed in (
-        ("layout", ("DS stacked", "Side by side")),
+        ("layout", ("DS stacked", "Side by side", "Game only", "Camera only")),
         ("frame_rate", ("15 FPS", "24 FPS", "30 FPS")),
         ("theme", themes),
     ):
