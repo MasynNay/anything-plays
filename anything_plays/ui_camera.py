@@ -691,6 +691,8 @@ class CameraMixin:
         secondary_mapping = self.cfg.get("mapping2")
         if not isinstance(secondary_mapping, dict):
             secondary_mapping = mapping
+        secondary_zones = self.cfg.get("zones2")
+        separate_geometry = isinstance(secondary_zones, dict)
         active_zones = set()
         buttons = {0: set(), 1: set()}
         # Draw contours only AFTER dispatching gameplay input. Rendering
@@ -711,15 +713,17 @@ class CameraMixin:
                 second_player_allowed and self.external_input is None
             )
             tracker_mapping = mapping if tracker == 0 else secondary_mapping
+            separate = tracker == 1 and separate_geometry
+            tracker_zones = secondary_zones if separate else self.cfg["zones"]
             for center, contour in matches:
                 annotations.append((center, contour, contour_color))
                 zone = zone_at(
-                    center, (w, h), self.cfg['zones'], tracker_mapping,
-                    self.shuffle_enabled.get(),
+                    center, (w, h), tracker_zones, tracker_mapping,
+                    self.shuffle_enabled.get() and not separate,
                 )
                 if zone is None:
                     continue
-                active_zones.add(zone)
+                active_zones.add(("secondary", zone) if separate else zone)
                 if zone == 'Shuffle':
                     shuffle_seen = True
                 elif valid_port:
