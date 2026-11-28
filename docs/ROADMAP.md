@@ -93,7 +93,11 @@ Development source adds a separate Creator scenes window in Stream Settings. Fiv
 
 Acceptance: strict scene validation, atomic persistence, existing compositor regressions, real Tk scene workflow and four-platform source checks. Physical OBS capture and installer testing remain outstanding.
 
-Follow-on roadmap: richer per-setting change summaries, measured accessibility usability improvements, advanced creator capture customization and multiplayer mapping. No account, server or automatic upload is required. This increment does not yet include a community catalog or sync service.
+The next creator increment adds **Game only** and **Camera only** arrangements alongside the existing dual-screen layouts, plus two matching built-in scenes. Single-source compositions occupy one full framed display. Changing source visibility immediately clears the prior OBS-facing image and hidden-source cache, and fences any in-flight conversion/composition from publishing the previous layout. Hidden camera snapshots or native game-frame copies are skipped; primary tracking, the ordinary game window and emulation continue independently. Swap and game-share settings apply only to the dual-screen layouts. This feature does not control OBS itself or guarantee that a third-party recorder has discarded already captured frames.
+
+Acceptance: single-source geometry and pixel-isolation checks, source visibility transitions during capture, existing dual-screen pixel/cache regressions, real Tk scene preview and undo, four-platform source QA and Stream Mode endurance. Physical OBS capture remains a separate acceptance requirement.
+
+Follow-on roadmap: richer per-setting change summaries, measured accessibility usability improvements, further creator capture customization and multiplayer mapping. No account, server or automatic upload is required. This increment does not yet include a community catalog or sync service.
 
 ## Future ideas — not committed
 
