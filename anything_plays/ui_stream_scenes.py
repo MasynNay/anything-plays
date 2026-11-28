@@ -7,7 +7,7 @@ from anything_plays.named_presets import validate_name
 from anything_plays.stream_scenes import (
     SceneStore, STARTERS, starter_scene, import_scene, export_scene,
 )
-from anything_plays.ui_stream import stream_panel_boxes
+from anything_plays.ui_stream import stream_panel_boxes, stream_layout_sources
 
 
 def show_stream_scenes(app):
@@ -75,7 +75,9 @@ def show_stream_scenes(app):
         width, height = ((320, 400) if scene["layout"] == "DS stacked" else (640, 400))
         scale = min(390 / width, 170 / height)
         ox, oy = (400-width*scale)/2, (180-height*scale)/2
-        names = ("CAMERA", "GAME") if scene["swap_screens"] else ("GAME", "CAMERA")
+        names = stream_layout_sources(scene["layout"])
+        if len(names) == 2 and scene["swap_screens"]:
+            names = tuple(reversed(names))
         for name, (x0,y0,x1,y1) in zip(names, stream_panel_boxes(
                 (width,height), scene["layout"], scene["game_size"])):
             canvas.create_rectangle(ox+x0*scale, oy+y0*scale, ox+x1*scale, oy+y1*scale,
