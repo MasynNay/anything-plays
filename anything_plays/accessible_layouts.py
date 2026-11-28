@@ -35,6 +35,9 @@ def build_layout(system, key, current):
     profile["zones"] = defaults["zones"]
     profile["mapping"] = {name: name for name in buttons}
     profile["shuffle_enabled"] = False
+    # Built-in layouts replace both mapping schemes so their advertised
+    # enabled/disabled zone set also holds for the secondary object.
+    profile.pop("mapping2", None)
     if key in ("movement", "actions", "adventure"):
         # Deliberately non-overlapping large targets. Inactive zones keep
         # their default geometry for later remapping but cannot trigger.
