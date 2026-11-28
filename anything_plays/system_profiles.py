@@ -143,7 +143,7 @@ def normalize(system, profile, base):
 
     # Unknown top-level settings may belong to an older or newer UI version.
     for key, value in profile.items():
-        if key not in ("zones", "mapping", "mapping2", "zones2", "cross_color_guard"):
+        if key not in ("zones", "mapping", "mapping2", "zones2", "cross_color_guard", "press_confirmation_frames"):
             result[key] = copy.deepcopy(value)
 
     zones = profile.get("zones", {})
@@ -182,6 +182,9 @@ def normalize(system, profile, base):
 
     if profile.get("cross_color_guard") is True:
         result["cross_color_guard"] = True
+    frames = profile.get("press_confirmation_frames")
+    if type(frames) is int and 2 <= frames <= 5:
+        result["press_confirmation_frames"] = frames
 
     # Never let a malformed imported color/profile silently enable player 2
     # or flood the camera driver. Older profiles inherit safe defaults.
