@@ -164,8 +164,21 @@ class ZonesMixin:
     def render_zones(self, frame, active):
         """Render the current control layout without mutating the camera image."""
         mapping = {name: var.get() for name, var in self.mapping_vars.items()}
+        labels = {}
+        secondary = self.cfg.get("mapping2")
+        enabled = getattr(self, "color2_enabled", None)
+        if isinstance(secondary, dict) and enabled is not None and enabled.get():
+            for name, second in secondary.items():
+                first = mapping.get(name, name)
+                if first == second:
+                    continue
+                if first == "(None)" and second != "(None)":
+                    mapping[name] = second
+                if first != "(None)" or second != "(None)":
+                    labels[name] = f"1:{first if first != '(None)' else '—'} / 2:{second if second != '(None)' else '—'}"
         return render_zone_overlay(
             frame, self.cfg['zones'], mapping, active,
+            labels=labels,
             opacity=self.zone_opacity.get(),
             size=self.zone_font_size.get(),
             style=self.zone_style.get(),
