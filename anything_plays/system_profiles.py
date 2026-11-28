@@ -84,6 +84,10 @@ def fit_to_grid(profile, system):
     rectangles so they can be enabled again without losing their positions.
     """
     names = enabled_zones(profile, system)
+    secondary = profile.get("mapping2")
+    if profile.get("color2_enabled") is True and isinstance(secondary, dict):
+        names = [name for name in BUTTONS_BY_SYSTEM[system]
+                 if name in names or secondary.get(name, DISABLED_MAPPING) != DISABLED_MAPPING]
     if profile.get("shuffle_enabled", True):
         names.append("Shuffle")
     if not names:
@@ -138,7 +142,7 @@ def normalize(system, profile, base):
 
     # Unknown top-level settings may belong to an older or newer UI version.
     for key, value in profile.items():
-        if key not in ("zones", "mapping"):
+        if key not in ("zones", "mapping", "mapping2"):
             result[key] = copy.deepcopy(value)
 
     zones = profile.get("zones", {})
@@ -154,6 +158,18 @@ def normalize(system, profile, base):
         for button in result["mapping"]:
             if mapping.get(button) in allowed:
                 result["mapping"][button] = mapping[button]
+
+    # An absent or invalid secondary mapping inherits the primary layout.
+    # Only a validated explicit mapping activates independent routing.
+    secondary = profile.get("mapping2")
+    if isinstance(secondary, dict) and secondary:
+        allowed = (*BUTTONS_BY_SYSTEM[system], DISABLED_MAPPING)
+        if all(name in result["mapping"] and isinstance(action, str)
+               and action in allowed for name, action in secondary.items()):
+            result["mapping2"] = {
+                name: secondary.get(name, result["mapping"][name])
+                for name in result["mapping"]
+            }
 
     # Never let a malformed imported color/profile silently enable player 2
     # or flood the camera driver. Older profiles inherit safe defaults.

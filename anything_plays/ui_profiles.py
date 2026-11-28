@@ -681,6 +681,7 @@ class ProfilesMixin:
             f'Console: {system.upper()}\n'
             f'Button zones: {len(imported["zones"])}\n'
             f'Mapped controls: {len(imported["mapping"])}\n'
+            f'Secondary mappings: {"independent" if "mapping2" in imported else "shared"}\n'
             f'Appearance theme: {theme or "keep current"}\n'
             f'Format: {"legacy profile (review console carefully)" if legacy else "version 1"}\n\n'
             'This replaces camera controls for the selected console only. '
@@ -696,8 +697,9 @@ class ProfilesMixin:
             return
 
         try:
-            if self.system_key.get() != system:
-                raise ValueError('Selected console changed during import.')
+            if (self.system_key.get() != system
+                    or getattr(self, "_calibration_window", None) is not None):
+                raise ValueError('Selected console or calibration changed during import.')
             self.read_settings()
             previous = copy.deepcopy(self.cfg)
             candidate = merge_portable_profile(system, previous, imported)
