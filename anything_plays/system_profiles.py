@@ -143,7 +143,7 @@ def normalize(system, profile, base):
 
     # Unknown top-level settings may belong to an older or newer UI version.
     for key, value in profile.items():
-        if key not in ("zones", "mapping", "mapping2", "zones2", "cross_color_guard", "press_confirmation_frames"):
+        if key not in ("zones", "mapping", "mapping2", "zones2", "cross_color_guard", "press_confirmation_frames", "secondary_detection"):
             result[key] = copy.deepcopy(value)
 
     zones = profile.get("zones", {})
@@ -182,6 +182,12 @@ def normalize(system, profile, base):
 
     if profile.get("cross_color_guard") is True:
         result["cross_color_guard"] = True
+    if "secondary_detection" in profile:
+        from anything_plays.secondary_detection import validate_secondary_detection
+        try:
+            result["secondary_detection"] = validate_secondary_detection(profile["secondary_detection"])
+        except ValueError:
+            pass
     frames = profile.get("press_confirmation_frames")
     if type(frames) is int and 2 <= frames <= 5:
         result["press_confirmation_frames"] = frames
