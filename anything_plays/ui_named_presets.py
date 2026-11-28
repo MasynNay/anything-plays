@@ -19,6 +19,10 @@ def _describe_changes(changes):
                        ("remapped", "Remapped")):
         if changes[key]:
             lines.append(label + ": " + ", ".join(changes[key]))
+    if changes.get("secondary_mode_changed"):
+        lines.append("Secondary mapping mode changes.")
+    if changes.get("secondary_changes"):
+        lines.append("Secondary actions changed: " + ", ".join(changes["secondary_changes"]))
     if changes["shuffle_changed"]:
         lines.append("Shuffle zone visibility changes.")
     return "\n".join(lines)
