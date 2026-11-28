@@ -22,7 +22,20 @@ from tkinter import colorchooser, ttk
 import cv2
 from PIL import Image, ImageDraw, ImageFont, ImageTk
 
-LAYOUTS = ("DS stacked", "Side by side")
+LAYOUTS = ("DS stacked", "Side by side", "Game only", "Camera only")
+
+
+def stream_layout_sources(layout):
+    """Which sources may be captured by this layout, independent of input."""
+    if layout == "Game only":
+        return ("GAME",)
+    if layout == "Camera only":
+        return ("CAMERA",)
+    return ("GAME", "CAMERA")
+
+
+def stream_natural_size(layout):
+    return (760, 980) if layout == "DS stacked" else (1180, 720)
 FRAME_RATES = ("15 FPS", "24 FPS", "30 FPS")
 STREAM_CAMERA_STALE_AFTER_SECONDS = 3.0
 # Fixed-duration buckets for opt-in-style local aggregate diagnostics.
@@ -300,6 +313,8 @@ def stream_panel_boxes(size, layout="DS stacked", game_size=53):
     bottom = max(20, height // 30)
     gap = max(18, min(width, height) // 26)
     share = max(30, min(70, int(game_size))) / 100
+    if len(stream_layout_sources(layout)) == 1:
+        return ((edge, edge + header, width - edge, height - edge - bottom),)
     if layout == "Side by side":
         usable = width - edge * 2 - gap
         a = max(100, round(usable * share))
@@ -553,7 +568,8 @@ def _draw_stream_chassis(width, height, options, palette, screens, fits):
     micro = _font(10)
     painter.text((edge + 4, edge // 2 + 3), "ANYTHING PLAYS  /  STREAM DECK",
                  fill=foreground, font=title_font)
-    painter.text((width - edge - 104, edge // 2 + 7), "DUAL DISPLAY",
+    painter.text((width - edge - 104, edge // 2 + 7),
+                 "DUAL DISPLAY" if len(screens) == 2 else "SINGLE DISPLAY",
                  fill=line, font=micro)
     boxes = stream_panel_boxes(
         (width, height), options["layout"], options["game_size"],
@@ -619,7 +635,7 @@ def _draw_stream_chassis(width, height, options, palette, screens, fits):
         for i in range(3):
             x = edge + 12 + i*9
             painter.ellipse((x, mid-2, x+3, mid+1), fill=surface)
-    else:
+    elif options["layout"] == "Side by side":
         mid = (boxes[0][2] + boxes[1][0]) // 2
         painter.rounded_rectangle((mid-3, height//2-40, mid+3, height//2+40),
                                   radius=3, fill=line)
@@ -651,8 +667,14 @@ def compose_stream_output(game, camera, *, size, settings, themes,
          "CAMERA WAITING" if camera_active else
          "REFERENCE IMAGE" if camera_reference else "CAMERA OFF", False),
     ]
-    if options["swap_screens"]:
+    visible_sources = stream_layout_sources(options["layout"])
+    screens = [screen for screen in screens if screen[0] in visible_sources]
+    if len(screens) == 2 and options["swap_screens"]:
         screens.reverse()
+    if type(resize_cache) is StreamPanelResizeCache:
+        for hidden in ("GAME", "CAMERA"):
+            if hidden not in visible_sources:
+                resize_cache.clear(hidden)
 
     boxes = stream_panel_boxes(
         (width, height), options["layout"], options["game_size"],
@@ -695,7 +717,7 @@ def compose_stream_output(game, camera, *, size, settings, themes,
         ), palette, tuple(descriptions))
         img = resize_cache.chassis(
             key, lambda: _draw_stream_chassis(
-                width, height, options, palette, descriptions, (None, None)
+                width, height, options, palette, descriptions, (None,) * len(fits)
             )
         )
         for fitted in fits:
@@ -759,7 +781,7 @@ class StreamMixin:
         output.title("Anything Plays · Stream Output — capture this window")
         screen_w = max(450, output.winfo_screenwidth())
         screen_h = max(500, output.winfo_screenheight())
-        width, height = (760, 980) if self._stream_options["layout"] == "DS stacked" else (1180, 720)
+        width, height = stream_natural_size(self._stream_options["layout"])
         width = min(width, screen_w - 65)
         height = min(height, screen_h - 90)
         output.geometry(f"{max(450, width)}x{max(480, height)}")
@@ -981,16 +1003,30 @@ class StreamMixin:
             # preferences writes in the live UI loop.
             return
         self._stream_options = updated
+        previous_sources = stream_layout_sources(previous_layout)
+        next_sources = stream_layout_sources(updated["layout"])
+        if previous_sources != next_sources:
+            # Revoke OBS-facing pixels immediately, including a previously
+            # composed photo. The original camera and game keep running.
+            if "CAMERA" not in next_sources:
+                self.stream_clear_camera()
+            if "GAME" not in next_sources:
+                self._stream_game_frame = None
+                self._stream_game_serial = None
+                cache = getattr(self, "_stream_resize_cache", None)
+                if cache is not None:
+                    try:
+                        cache.clear("GAME")
+                    except Exception:
+                        self._stream_resize_cache = None
+            self._stream_blank_output()
         if self._stream_options["layout"] != previous_layout:
             # Present a natural portrait/landscape capture window on layout
             # change. Manual resizing afterwards remains fully supported.
             popup = getattr(self, "_stream_output_window", None)
             if popup is not None:
                 try:
-                    natural = (
-                        (760, 980) if self._stream_options["layout"] == "DS stacked"
-                        else (1180, 720)
-                    )
+                    natural = stream_natural_size(self._stream_options["layout"])
                     width = min(
                         natural[0], max(450, popup.winfo_screenwidth() - 65)
                     )
@@ -1005,7 +1041,10 @@ class StreamMixin:
                     pass
         self._stream_options_updated(
             force_camera_snapshot=(
-                self._stream_options["frame_rate"] != previous_rate
+                "CAMERA" in next_sources and (
+                    self._stream_options["frame_rate"] != previous_rate
+                    or "CAMERA" not in previous_sources
+                )
             )
         )
 
@@ -1051,6 +1090,10 @@ class StreamMixin:
         output = self._stream_output_window
         if output is None:
             return
+        if "CAMERA" not in stream_layout_sources(self._stream_options.get("layout")):
+            # No OBS snapshot or conversion while hidden. The original
+            # annotated tracking preview and input pipeline remain active.
+            return
         if frame is None:
             self.stream_clear_camera()
             return
@@ -1063,6 +1106,7 @@ class StreamMixin:
         def current_camera_output():
             return (
                 self._stream_output_window is output
+                and "CAMERA" in stream_layout_sources(self._stream_options.get("layout"))
                 and self._stream_camera_serial == camera_serial
                 and getattr(self, "_stream_camera_epoch", 0) == camera_epoch
                 and not getattr(self, "_closing", False)
@@ -1508,8 +1552,10 @@ class StreamMixin:
         # for retro_run() or its four-second join. Never shortcut the
         # unchanged-frame cache and keep its old OBS pixels alive merely
         # because frame_serial has not advanced since Stop was requested.
+        visible_sources = stream_layout_sources(self._stream_options.get("layout"))
         active_game = bool(
-            self.emu.running and self.uses_embedded_emulator()
+            "GAME" in visible_sources
+            and self.emu.running and self.uses_embedded_emulator()
             and not stop_pending
         )
         def same_or_newer_serial(current, captured, generation):
@@ -1570,6 +1616,8 @@ class StreamMixin:
                 )
                 if not same_output:
                     return False
+                if "GAME" not in stream_layout_sources(self._stream_options.get("layout")):
+                    return False
                 if not still_current:
                     # Merely receiving the NEXT healthy native frame does
                     # not revoke the previously displayed game image.
@@ -1623,14 +1671,15 @@ class StreamMixin:
         # driver failure as camera-off for OBS; never leave a stale private
         # frame visible while the stream preview backs off on errors.
         camera_active = False
-        if self.cap is not None:
+        if "CAMERA" in visible_sources and self.cap is not None:
             try:
                 camera_active = bool(self.cap.isOpened())
             except Exception:
                 # isOpened() may raise arbitrary third-party wrapper errors.
                 # Only the optional OBS preview is affected.
                 pass
-        camera_ref = bool(self.reference_image and self.frame is not None)
+        camera_ref = bool("CAMERA" in visible_sources
+                          and self.reference_image and self.frame is not None)
         if (camera_active and not camera_ref
                 and self._stream_camera_frame is not None):
             try:
@@ -1737,7 +1786,8 @@ class StreamMixin:
             changed_camera = self._stream_camera_serial != state[3]
             changed_settings = tuple(self._stream_options.items()) != state[5]
             still_active = bool(
-                self.emu.running and self.uses_embedded_emulator()
+                "GAME" in stream_layout_sources(self._stream_options.get("layout"))
+                and self.emu.running and self.uses_embedded_emulator()
                 and not (
                     isinstance(stop_event, threading.Event)
                     and stop_event.is_set()
