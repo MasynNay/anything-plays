@@ -325,8 +325,12 @@ def stream_panel_boxes(size, layout="DS stacked", game_size=53):
         pad = max(12, min(width, height) // 32)
         inner_w, inner_h = x1-x0-2*pad, y1-y0-2*pad
         fraction = (1-share) / 2
-        inset_w = min(inner_w, max(116, round(inner_w*fraction)))
-        inset_h = min(inner_h, max(100, round(inset_w*.75)))
+        # Bound both axes independently so even an ultrawide, short
+        # capture keeps distinct top/bottom anchors and a usable inset.
+        inset_w = min(inner_w, max(116, round(inner_w*fraction)),
+                      max(116, round(inner_h*.75*4/3)))
+        inset_h = min(max(100, round(inner_h*.75)),
+                      max(100, round(inset_w*.75)))
         left = x0+pad if layout.endswith("left") else x1-pad-inset_w
         top = y0+pad if "top" in layout else y1-pad-inset_h
         return (main, (left, top, left+inset_w, top+inset_h))
