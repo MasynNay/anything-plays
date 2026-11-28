@@ -101,6 +101,12 @@ The picture-in-picture increment adds four anchored inset arrangements (top left
 
 Acceptance: bounded geometry across supported render sizes, both source orders, opaque missing-source placeholders, pixel equivalence with and without resize caches, hidden-source transitions, actual Tk scene preview/apply/Undo and the existing four-platform source/cadence regressions. Physical OBS capture and device usability remain outstanding.
 
+## Multiplayer and tracking reliability
+
+Independent secondary mappings and the opt-in cross-color overlap guard are merged into development source. Separate secondary geometry and consecutive-frame press confirmation are implemented on the verification branch. The latter offers 1–5 consecutive observations per new port/button press, releases absent held buttons immediately, and resets pending presses on routing or session changes. Default immediate behavior is preserved. These are optional local controls, not persistent object recognition. See [secondary mappings](V3_3_SECONDARY_MAPPINGS.md), [secondary geometry](V3_3_SECONDARY_GEOMETRY.md), [cross-color protection](V3_3_CROSS_COLOR_GUARD.md) and [tracking stabilization](V3_3_TRACKING_STABILIZATION.md).
+
+Acceptance: four-platform profile and native-input tests, real Tk editor and settings confirmation, camera/session handoff, overlap suppression, and bounded input endurance. Physical camera responsiveness, controller and actual multiplayer-game testing remain outstanding.
+
 Follow-on roadmap: richer per-setting change summaries, measured accessibility usability improvements, further creator capture customization and multiplayer mapping. No account, server or automatic upload is required. This increment does not yet include a community catalog or sync service.
 
 ## Future ideas — not committed
