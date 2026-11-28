@@ -9,6 +9,9 @@ on:
       - 'anything_plays/ui_camera.py'
       - 'anything_plays/tracking.py'
       - 'anything_plays/press_confirmation.py'
+      - 'anything_plays/secondary_detection.py'
+      - 'anything_plays/ui_secondary_detection.py'
+      - 'tests/test_v331_secondary_detection.py'
       - 'tests/test_v331_press_confirmation.py'
       - 'tests/test_v331_cross_color_guard.py'
       - 'anything_plays/system_profiles.py'
@@ -50,6 +53,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_v331_independent_secondary_mapping.py' -v
           python -m unittest discover -s tests -p 'test_v331_cross_color_guard.py' -v
           python -m unittest discover -s tests -p 'test_v331_press_confirmation.py' -v
+          python -m unittest discover -s tests -p 'test_v331_secondary_detection.py' -v
           python -m unittest discover -s tests -p 'test_v331_independent_secondary_zones.py' -v
           python -m unittest discover -s tests -p 'test_v30_multi_fish_qol.py' -v
           python -m unittest discover -s tests -p 'test_v33_camera_generation.py' -v
