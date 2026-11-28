@@ -87,7 +87,13 @@ def layout_changes(system, current, proposed):
                   and before["zones"][name] != after["zones"][name])
     active = tuple(name for name in names
                    if after["mapping"][name] != DISABLED_MAPPING)
+    before_secondary = before.get("mapping2", before["mapping"])
+    after_secondary = after.get("mapping2", after["mapping"])
+    secondary_changes = tuple(name for name in names
+                              if before_secondary[name] != after_secondary[name])
     return {
+        "secondary_changes": secondary_changes,
+        "secondary_mode_changed": ("mapping2" in before) != ("mapping2" in after),
         "disabled": disabled, "enabled": enabled, "remapped": remapped,
         "moved": moved, "active": active,
         "shuffle_changed": before["shuffle_enabled"] != after["shuffle_enabled"],
