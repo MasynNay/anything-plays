@@ -87,6 +87,31 @@ class NamedPresetWindowTests(unittest.TestCase):
         return next(w for w in descendants(self.window)
                     if isinstance(w, ttk.Button) and w.cget("text") == label)
 
+    def test_independent_secondary_editor_applies_and_undoes_mapping(self):
+        from anything_plays.ui_secondary_mapping import show_secondary_mapping
+        from anything_plays.system_profiles import BUTTONS_BY_SYSTEM
+        self.app.mapping_vars = {name: tk.StringVar(self.root, name)
+                                 for name in BUTTONS_BY_SYSTEM["gba"]}
+        editor = show_secondary_mapping(self.app)
+        check = next(w for w in descendants(editor) if isinstance(w, ttk.Checkbutton))
+        check.invoke()
+        combos = [w for w in descendants(editor) if isinstance(w, ttk.Combobox)]
+        combos[BUTTONS_BY_SYSTEM["gba"].index("A")].set("B")
+        apply = next(w for w in descendants(editor)
+                     if isinstance(w, ttk.Button) and w.cget("text") == "Apply mappings")
+        with patch("anything_plays.ui_profiles.messagebox.askyesno", return_value=False):
+            apply.invoke()
+        self.assertNotIn("mapping2", self.app.cfg)
+        self.app.stop_controls.assert_not_called()
+        with patch("anything_plays.ui_profiles.messagebox.askyesno", return_value=True):
+            apply.invoke()
+        self.assertEqual(self.app.cfg["mapping2"]["A"], "B")
+        self.assertEqual(self.app.cfg["mapping"]["A"], "A")
+        self.assertEqual(self.app.cfg["zone_image"], "/local-only/art.png")
+        self.app.stop_controls.assert_called_once()
+        self.app.undo_profile_import()
+        self.assertNotIn("mapping2", self.app.cfg)
+
     def test_save_apply_undo_and_delete_numeric_label(self):
         self.app.cfg["tolerance"] = 14
         with patch("anything_plays.ui_named_presets.simpledialog.askstring",
