@@ -7,6 +7,7 @@ on:
       - 'anything_plays/stream_scenes.py'
       - 'anything_plays/ui_stream_scenes.py'
       - 'tests/test_v331_stream_scenes*.py'
+      - 'tests/test_v331_stream_single_source.py'
 permissions:
   contents: read
 jobs:
@@ -37,6 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m unittest discover -s tests -p 'test_v331_stream_scenes.py' -v
+          python -m unittest discover -s tests -p 'test_v331_stream_single_source.py' -v
           python -m unittest discover -s tests -p 'test_v31_stream_mode.py' -v
   real-tk:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
