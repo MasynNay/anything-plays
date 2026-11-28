@@ -164,6 +164,45 @@ class NamedPresetWindowTests(unittest.TestCase):
         self.app.undo_profile_import()
         self.assertNotIn("press_confirmation_frames", self.app.cfg)
 
+    def test_secondary_detection_editor_sample_apply_and_undo(self):
+        import numpy as np
+        from anything_plays.ui_secondary_detection import show_secondary_detection
+        self.app.tolerance = tk.IntVar(self.root,20)
+        self.app.min_area = tk.IntVar(self.root,120)
+        self.app.multi_fish_enabled = tk.BooleanVar(self.root,False)
+        self.app.frame = np.zeros((120,160,3),dtype=np.uint8)
+        self.app.frame[15:55,15:55] = (0,0,255)
+        self.app.frame[15:55,90:130] = (180,30,255)
+        before = self.app.frame.copy()
+        editor = show_secondary_detection(self.app)
+        action = lambda label: next(w for w in descendants(editor)
+                     if isinstance(w,ttk.Button) and w.cget("text") == label)
+        action("Copy primary").invoke()
+        spins = [w for w in descendants(editor) if isinstance(w,ttk.Spinbox)]
+        spins[0].set(8)
+        spins[1].set(200)
+        spins[2].set(3)
+        action("Analyze sample").invoke()
+        statuses = [str(w.cget("text")) for w in descendants(editor)
+                    if isinstance(w,ttk.Label)]
+        self.assertTrue(any("Secondary with proposed settings: 1" in s for s in statuses))
+        np.testing.assert_array_equal(self.app.frame,before)
+        self.assertNotIn("secondary_detection",self.app.cfg)
+        self.app.stop_controls.assert_not_called()
+        self.app.save_preferences.assert_not_called()
+        with patch("anything_plays.ui_profiles.messagebox.askyesno",return_value=False):
+            action("Apply tuning").invoke()
+        self.assertNotIn("secondary_detection",self.app.cfg)
+        with patch("anything_plays.ui_profiles.messagebox.askyesno",return_value=True):
+            action("Apply tuning").invoke()
+        self.assertEqual(self.app.cfg["secondary_detection"],
+                         {"tolerance":8,"min_area":200,"max_targets":3})
+        self.assertEqual(self.app.cfg["tolerance"],20)
+        self.assertEqual(self.app.cfg["min_area"],120)
+        self.app.stop_controls.assert_called_once()
+        self.app.undo_profile_import()
+        self.assertNotIn("secondary_detection",self.app.cfg)
+
     def test_save_apply_undo_and_delete_numeric_label(self):
         self.app.cfg["tolerance"] = 14
         with patch("anything_plays.ui_named_presets.simpledialog.askstring",
