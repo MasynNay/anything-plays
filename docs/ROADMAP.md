@@ -22,6 +22,12 @@ The current [3.3.0 public stable release](https://github.com/MasynNay/anything-p
 
 **Quality distinction:** the 3.2 installer upgrade, application startup and saved-memory checks passed native automated QA; this is **not** a universal certification of real webcams, USB/Bluetooth controller pairs, physical audio, commercial-game saves or GameCube GPU performance. The original MIT source and bundled native dependencies remain subject to their respective licensing and source-access notices.
 
+## December 7, 2026 — 3.3.1 integrated camera and multiplayer development
+
+The source-only milestones [#315](https://github.com/MasynNay/anything-plays/pull/315), [#317](https://github.com/MasynNay/anything-plays/pull/317), and [#318](https://github.com/MasynNay/anything-plays/pull/318) are merged to main. They provide optional independent secondary zones, 1–5-frame press confirmation, secondary Color 2 tolerance/area/count tuning with preview and Undo, and a privacy-safe annotated calibration sample laboratory. The existing layouts and original design remain intact. These are **not yet in 3.3.0 binaries**; independently verify their integrated main-branch CI and real devices before packaging.
+
+The next quality-of-release increment is an optional **real-device acceptance checklist** in Check my setup. It records explicit pass/fail/not-tested/not-applicable results for actual installers, camera controls, physical controllers, saves, GameCube A/V, OBS and endurance, without copying device names, paths or imagery. See [field acceptance guide](V3_3_FIELD_ACCEPTANCE.md). Its entries are human observations, **not automated certification**; one passing host cannot sign off four targets or legal redistribution.
+
 ## Continuing: 3.3.0 — Field compatibility and maintenance
 
 **Goal:** Support the now-released 3.3.0 with practical hardware reports and targeted fixes, without presenting synthetic tests as physical-device certification. The remaining physical-camera, controller, GameCube/OBS endurance and licensing acceptance items are tracked in [issue #247](https://github.com/MasynNay/anything-plays/issues/247).
