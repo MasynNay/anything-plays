@@ -1,0 +1,40 @@
+name: 3.3.1 | Local real-device checklist validation
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v331-field-acceptance-qa.yml'
+      - 'anything_plays/hardware_acceptance.py'
+      - 'anything_plays/ui_hardware_acceptance.py'
+      - 'anything_plays/ui_setup_diagnostics.py'
+      - 'tests/test_v331_hardware_acceptance.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v331-field-acceptance-qa.yml'
+      - 'anything_plays/hardware_acceptance.py'
+      - 'anything_plays/ui_hardware_acceptance.py'
+      - 'anything_plays/ui_setup_diagnostics.py'
+      - 'tests/test_v331_hardware_acceptance.py'
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install display driver for actual Tk interaction
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Validate the allowlist and real Tk UI on Linux
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python -m unittest discover -s tests -p 'test_v331_hardware_acceptance.py' -v
+      - name: Validate report and platform UI support
+        if: runner.os != 'Linux'
+        run: python -m unittest discover -s tests -p 'test_v331_hardware_acceptance.py' -v

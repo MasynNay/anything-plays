@@ -626,6 +626,14 @@ def show_setup_diagnostics(app):
         style="Helper.TLabel", wraplength=575, justify="left",
     ).pack(anchor="w", pady=(4, 10))
 
+    # Human-observed acceptance complements, but never substitutes for,
+    # these read-only automated setup checks.
+    from anything_plays.ui_hardware_acceptance import show_hardware_acceptance
+    ttk.Button(
+        shell, text="Record real-device checks",
+        command=lambda: show_hardware_acceptance(app),
+    ).pack(anchor="w", pady=(0, 10))
+
     holder = ttk.Frame(shell)
     holder.pack(fill="both", expand=True)
     canvas = tk.Canvas(holder, highlightthickness=0, borderwidth=0,
