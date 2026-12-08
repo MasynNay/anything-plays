@@ -1,0 +1,54 @@
+name: 3.3.1 | Searchable ROM shelf
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v331-rom-shelf-navigation-qa.yml'
+      - 'anything_plays/rom_shelf.py'
+      - 'anything_plays/ui_library.py'
+      - 'anything_plays/ui_layout.py'
+      - 'anything_plays/rom_library.py'
+      - 'tests/test_v331_rom_shelf_navigation.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v331-rom-shelf-navigation-qa.yml'
+      - 'anything_plays/rom_shelf.py'
+      - 'anything_plays/ui_library.py'
+      - 'anything_plays/ui_layout.py'
+      - 'tests/test_v331_rom_shelf_navigation.py'
+permissions:
+  contents: read
+jobs:
+  navigation:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x64, runner: ubuntu-24.04}
+          - {target: windows-x64, runner: windows-latest}
+          - {target: macos-arm64, runner: macos-15}
+          - {target: macos-x64, runner: macos-15-intel}
+    name: Bounded shelf navigation | ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install "Pillow>=10,<13"
+      - name: Prepare real Tk display
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Search, page, stale callbacks, real Tk
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python -m unittest discover -s tests -p 'test_v331_rom_shelf_navigation.py' -v
+      - name: Search, page and stale callbacks
+        if: runner.os != 'Linux'
+        run: python -m unittest discover -s tests -p 'test_v331_rom_shelf_navigation.py' -v
+      - name: Existing shelf and media isolation
+        shell: bash
+        run: |
+          python -m unittest discover -s tests -p 'test_v331_rom_shelf_fault_recovery.py' -v
+          python -m unittest discover -s tests -p 'test_v311_rom_scan_isolation.py' -v
+          python -m unittest discover -s tests -p 'test_rom_library.py' -v

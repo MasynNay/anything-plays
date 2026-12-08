@@ -11,10 +11,12 @@ from PIL import Image, ImageTk
 from anything_plays.systems import SYSTEMS
 from anything_plays.cartridge_art import cartridge_image, cartridge_font
 from anything_plays.rom_library import scan_rom_directory, find_cover_art
+from anything_plays.rom_shelf import select_rom_page, ROM_PAGE_SIZE
+from anything_plays.rom_library import MAX_GAMES
 from anything_plays.launch_error_messages import safe_launch_failure
 
 
-MAX_VISIBLE_CARTRIDGES = 300
+MAX_VISIBLE_CARTRIDGES = ROM_PAGE_SIZE
 CARTRIDGES_PER_BATCH = 12
 
 
@@ -236,23 +238,96 @@ class LibraryMixin:
         self.save_preferences()
         self.populate_inline_library()
 
+    def _clear_library_tiles(self):
+        """Retire old page callbacks, gestures, and images before a new page."""
+        self._rom_render_generation = getattr(self, "_rom_render_generation", 0) + 1
+        self.cancel_shelf_momentum()
+        self.cancel_shelf_animation()
+        if getattr(self, "shelf_button_job", None) is not None:
+            self.shelf_button_release()
+        self.shelf_drag = None
+        for widget in self.library_grid.winfo_children():
+            widget.destroy()
+        self.library_images.clear()
+        canvas = getattr(self, "library_canvas", None)
+        if canvas is not None:
+            canvas.xview_moveto(0)
+
+    def _update_rom_page_buttons(self, previous=False, following=False):
+        for attr, enabled in (("rom_page_previous", previous),
+                              ("rom_page_next", following)):
+            button = getattr(self, attr, None)
+            if button is not None:
+                button.configure(state="normal" if enabled else "disabled")
+
+    def on_rom_search_changed(self, *_args):
+        """Debounce typing, fence stale batches immediately, never rescan."""
+        if not getattr(self, "_rom_results_ready", False) or self._closing:
+            return
+        self._rom_page_index = 0
+        self._clear_library_tiles()
+        self._update_rom_page_buttons()
+        revision = self._rom_render_generation
+        scan = self._rom_scan_generation
+        self.library_summary.set("ROM LIBRARY · Filtering discovered games…")
+
+        def apply():
+            if (not self._closing and self._rom_results_ready
+                    and scan == self._rom_scan_generation
+                    and revision == self._rom_render_generation):
+                self._render_library_page(0)
+
+        self.root.after(100, apply)
+
+    def change_rom_page(self, direction):
+        if getattr(self, "_rom_results_ready", False) and not self._closing:
+            self._render_library_page(getattr(self, "_rom_page_index", 0) + direction)
+
+    def _render_library_page(self, index):
+        """Filter the completed scan; only the current page owns Tk images."""
+        games = getattr(self, "_rom_results", ())
+        search = getattr(self, "rom_search", None)
+        query = search.get() if search is not None else ""
+        page = select_rom_page(games, query, index)
+        self._rom_page_index = page.index
+        self._clear_library_tiles()
+        self._update_rom_page_buttons(page.index > 0, page.index + 1 < page.pages)
+        count = len(games)
+        limit_note = " · Scan limit reached" if count >= MAX_GAMES else ""
+        match_note = f" · {page.total} match(es)" if query.strip() else ""
+        page_note = f" · Page {page.index + 1}/{page.pages}" if page.total else ""
+        self.library_summary.set(
+            f"ROM LIBRARY · {count} game(s){match_note}{page_note}{limit_note}"
+        )
+        if not page.games:
+            ttk.Label(
+                self.library_grid, text="No matching titles. Clear the search to see all games.",
+            ).pack(padx=8, pady=40)
+            return
+        self._render_rom_batch(page.games, 0, self._rom_render_generation)
+
     def populate_inline_library(self):
-        """Scan on a worker; never block the Tk thread on a large directory."""
+        """Scan on a worker; never block Tk on a large or disconnected directory."""
         previous = getattr(self, "_rom_scan_cancel", None)
         if previous is not None:
             previous.set()
         generation = getattr(self, "_rom_scan_generation", 0) + 1
         self._rom_scan_generation = generation
-
-        for widget in self.library_grid.winfo_children():
-            widget.destroy()
-        self.cancel_shelf_momentum()
-        self.cancel_shelf_animation()
-        self.shelf_drag = None
-        self.library_images.clear()
+        self._rom_results_ready = False
+        self._rom_results = ()
+        self._rom_page_index = 0
+        self._clear_library_tiles()
+        self._update_rom_page_buttons()
 
         folder = self.rom_directory
-        if not folder or not Path(folder).is_dir():
+        system = self.system_key.get()
+        context = (system, folder)
+        if context != getattr(self, "_rom_results_context", None):
+            search = getattr(self, "rom_search", None)
+            if search is not None:
+                search.set("")
+        self._rom_results_context = context
+        if not folder:
             self.library_summary.set("ROM LIBRARY · Choose a ROM folder above")
             ttk.Label(
                 self.library_grid,
@@ -260,7 +335,6 @@ class LibraryMixin:
             ).pack(padx=8, pady=40)
             return
 
-        system = self.system_key.get()
         extensions = SYSTEMS[system].extensions
         cancel = Event()
         self._rom_scan_cancel = cancel
@@ -274,11 +348,7 @@ class LibraryMixin:
                 games = scan_rom_directory(folder, extensions, cancelled=cancel.is_set)
                 result.put((games, None))
             except Exception:
-                # A bad filesystem adapter, unplugged share, or canceled
-                # scanner may fail with more than OSError. Always publish a
-                # terminal result, otherwise the Tk timer polls forever.
-                # Never copy exception text containing private file paths,
-                # user names or device identifiers to the visible shelf.
+                # Always publish a terminal result; never expose raw path/driver errors.
                 result.put(([], "unavailable"))
 
         Thread(target=scan_worker, daemon=True, name="rom-library-scan").start()
@@ -307,21 +377,13 @@ class LibraryMixin:
             ).pack(padx=8, pady=40)
             return
 
-        visible = games[:MAX_VISIBLE_CARTRIDGES]
-        if len(games) > len(visible):
-            suffix = (
-                f" · Showing first {len(visible)}; choose a smaller ROM folder"
-            )
-        else:
-            suffix = ""
-        self.library_summary.set(
-            f"ROM LIBRARY · {len(games)} game(s){suffix} · Drag or use Previous / Next"
-        )
-        self._render_rom_batch(visible, 0, generation)
+        self._rom_results = tuple(games)
+        self._rom_results_ready = True
+        self._render_library_page(0)
 
     def _render_rom_batch(self, games, index, generation):
         """Create a small number of thumbnails per UI tick to retain responsiveness."""
-        if generation != self._rom_scan_generation or self._closing:
+        if generation != getattr(self, "_rom_render_generation", None) or self._closing:
             return
         for rom in games[index:index + CARTRIDGES_PER_BATCH]:
             tile = ttk.Frame(self.library_grid, padding=(5, 0))
