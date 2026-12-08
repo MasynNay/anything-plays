@@ -1,16 +1,18 @@
 """Local manual physical acceptance checklist, launched from Check my setup.
 
-The dialog does not inspect devices, start native cores, persist personal
-details or automatically upload results. Every observation starts untested.
+No devices are probed, no native cores start and nothing is uploaded.
+Human-observed progress may be explicitly saved as a bounded local file.
 """
 
 import json
+from pathlib import Path
 import tkinter as tk
 from tkinter import messagebox, ttk
 
 from anything_plays.hardware_acceptance import (
     CHECKS, PLATFORMS, build_report, empty_results,
 )
+from anything_plays.hardware_acceptance_progress import LocalAcceptanceProgress
 
 _CHOICES = (
     ("Not tested", "not_tested"),
@@ -55,9 +57,9 @@ def show_hardware_acceptance(app):
     ).pack(anchor="w")
     ttk.Label(
         shell, text=(
-            "Mark only checks you personally performed. Everything begins "
-            "as Not tested. This does not run tests, certify a platform, "
-            "upload data or replace official release review."
+            "Mark only tests you personally performed. A validated local "
+            "checklist is restored if you saved one; otherwise results start "
+            "Not tested. This is never automatic hardware certification."
         ),
         wraplength=630, justify="left",
     ).pack(anchor="w", pady=(4, 10))
@@ -106,14 +108,74 @@ def show_hardware_acceptance(app):
 
     status = tk.StringVar(
         master=window,
-        value="No observations collected. Report stays on this computer.",
+        value="No observations collected. No files or reports uploaded.",
     )
+    store = None
+    preferences_path = getattr(app, "preferences_path", None)
+    if preferences_path is not None:
+        try:
+            store = LocalAcceptanceProgress(
+                Path(preferences_path).with_name("physical_acceptance_progress.json")
+            )
+        except (ValueError, TypeError, OSError):
+            pass
+
+    def selected_results():
+        return {key: _LOOKUP[choice.get()]
+                for key, choice in selections.items()}
+
+    def save_progress():
+        if store is None:
+            status.set("Local progress storage is unavailable in this setup.")
+            return
+        try:
+            store.save(platform_var.get(), selected_results())
+        except (ValueError, KeyError, TypeError, OSError):
+            status.set("Could not save progress. Your current selections are unchanged.")
+            return
+        status.set("Progress saved locally. This does not certify any hardware.")
+
+    def load_progress(*, initial=False):
+        if store is None:
+            if not initial:
+                status.set("Local progress storage is unavailable in this setup.")
+            return
+        try:
+            restored = store.load()
+        except (ValueError, OSError, TypeError):
+            status.set("Saved checklist is invalid or unreadable. Nothing was overwritten.")
+            return
+        if restored is None:
+            if not initial:
+                status.set("No saved local checklist found. Selections are unchanged.")
+            return
+        platform_name, results = restored
+        labels = {value: label for label, value in _CHOICES}
+        for key, choice in selections.items():
+            choice.set(labels[results[key]])
+        platform_var.set(platform_name)
+        status.set("Previously saved local observations restored; not independently verified.")
+
+    def delete_progress():
+        if store is None:
+            status.set("No local checklist storage is configured.")
+            return
+        if not messagebox.askyesno(
+            "Delete saved checklist?",
+            "Delete the stored local checklist? Current on-screen choices will remain.",
+            parent=window,
+        ):
+            return
+        try:
+            store.delete()
+        except OSError:
+            status.set("Could not delete saved checklist; local storage may be read-only.")
+            return
+        status.set("Saved local checklist deleted. Current choices remain on screen.")
 
     def copy_report():
         try:
-            results = {key: _LOOKUP[choice.get()]
-                       for key, choice in selections.items()}
-            report = build_report(platform_var.get(), results)
+            report = build_report(platform_var.get(), selected_results())
             payload = json.dumps(report, indent=2) + "\n"
         except (ValueError, KeyError, TypeError):
             status.set("Select a valid result for each check, then copy again.")
@@ -142,16 +204,30 @@ def show_hardware_acceptance(app):
     buttons = ttk.Frame(shell)
     buttons.pack(fill="x", pady=(9, 0))
     ttk.Button(
-        buttons, text="Copy safe hardware report",
-        command=copy_report, style="Accent.TButton",
+        buttons, text="Save progress locally",
+        command=save_progress,
     ).pack(side="left")
     ttk.Button(
-        buttons, text="Reset all", command=reset,
+        buttons, text="Load saved progress",
+        command=load_progress,
     ).pack(side="left", padx=(8, 0))
     ttk.Button(
-        buttons, text="Close", command=close,
+        buttons, text="Copy safe hardware report",
+        command=copy_report, style="Accent.TButton",
+    ).pack(side="right")
+    second = ttk.Frame(shell)
+    second.pack(fill="x", pady=(7, 0))
+    ttk.Button(
+        second, text="Reset all", command=reset,
+    ).pack(side="left")
+    ttk.Button(
+        second, text="Delete saved progress", command=delete_progress,
+    ).pack(side="left", padx=(8, 0))
+    ttk.Button(
+        second, text="Close", command=close,
     ).pack(side="right")
     ttk.Label(
         shell, textvariable=status, wraplength=615, justify="left",
     ).pack(anchor="w", pady=(7, 0))
+    load_progress(initial=True)
     return window

@@ -1,0 +1,46 @@
+name: 3.3.1 | Local acceptance progress
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v331-field-progress-qa.yml'
+      - 'anything_plays/hardware_acceptance.py'
+      - 'anything_plays/hardware_acceptance_progress.py'
+      - 'anything_plays/ui_hardware_acceptance.py'
+      - 'tests/test_v331_field_progress.py'
+      - 'docs/V3_3_FIELD_ACCEPTANCE.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v331-field-progress-qa.yml'
+      - 'anything_plays/hardware_acceptance_progress.py'
+      - 'anything_plays/ui_hardware_acceptance.py'
+      - 'tests/test_v331_field_progress.py'
+permissions:
+  contents: read
+jobs:
+  field-progress:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x64, runner: ubuntu-24.04}
+          - {target: windows-x64, runner: windows-latest}
+          - {target: macos-arm64, runner: macos-15}
+          - {target: macos-x64, runner: macos-15-intel}
+    name: Manual QA local storage | ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare real Tk test display
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Exercise actual Tk, atomic progress and reporting
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python -m unittest discover -s tests -p 'test_v331_field_progress.py' -v
+      - name: Validate persistence on native host
+        if: runner.os != 'Linux'
+        run: python -m unittest discover -s tests -p 'test_v331_field_progress.py' -v
