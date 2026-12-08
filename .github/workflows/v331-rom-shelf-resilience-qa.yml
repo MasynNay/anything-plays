@@ -10,6 +10,7 @@ on:
       - 'anything_plays/rom_library.py'
       - 'anything_plays/cartridge_art.py'
       - 'tests/test_v331_rom_shelf_fault_recovery.py'
+      - 'tests/test_v331_rom_scan_worker_bounds.py'
       - 'tests/test_rom_library.py'
       - 'tests/test_v311_rom_scan_isolation.py'
 
@@ -46,5 +47,6 @@ jobs:
           set -euo pipefail
           python -m compileall -q anything_plays/ui_library.py anything_plays/rom_library.py anything_plays/cartridge_art.py tests/test_v331_rom_shelf_fault_recovery.py
           python -m unittest discover -s tests -p 'test_v331_rom_shelf_fault_recovery.py' -v
+          python -m unittest discover -s tests -p 'test_v331_rom_scan_worker_bounds.py' -v
           python -m unittest discover -s tests -p 'test_v311_rom_scan_isolation.py' -v
           python -m unittest discover -s tests -p 'test_rom_library.py' -v

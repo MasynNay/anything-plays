@@ -18,6 +18,10 @@ from anything_plays.launch_error_messages import safe_launch_failure
 
 MAX_VISIBLE_CARTRIDGES = ROM_PAGE_SIZE
 CARTRIDGES_PER_BATCH = 12
+# Native filesystem calls cannot safely be interrupted. Bound abandoned workers
+# and the active UI poll instead of creating threads forever on a dead share.
+MAX_ROM_SCAN_WORKERS = 2
+MAX_ROM_SCAN_POLLS = 334  # 90 ms polls, approximately 30 seconds
 
 
 def stable_missing_core_guidance(system):
@@ -335,9 +339,21 @@ class LibraryMixin:
             ).pack(padx=8, pady=40)
             return
 
+        workers = [done for done in getattr(self, "_rom_scan_workers", ())
+                   if not done.is_set()]
+        self._rom_scan_workers = workers
+        if len(workers) >= MAX_ROM_SCAN_WORKERS:
+            self.library_summary.set(
+                "ROM LIBRARY · Earlier scans are still waiting on storage. "
+                "Reconnect the drive or refresh when it responds."
+            )
+            return
+
         extensions = SYSTEMS[system].extensions
         cancel = Event()
         self._rom_scan_cancel = cancel
+        done = Event()
+        workers.append(done)
         result = Queue(maxsize=1)
         self.library_summary.set(
             "ROM LIBRARY · Scanning in background. Change or clear the folder any time."
@@ -350,17 +366,39 @@ class LibraryMixin:
             except Exception:
                 # Always publish a terminal result; never expose raw path/driver errors.
                 result.put(([], "unavailable"))
+            finally:
+                done.set()
 
-        Thread(target=scan_worker, daemon=True, name="rom-library-scan").start()
-        self.root.after(60, lambda: self._poll_rom_scan(generation, result))
+        try:
+            Thread(target=scan_worker, daemon=True, name="rom-library-scan").start()
+        except Exception:
+            done.set()
+            cancel.set()
+            self.library_summary.set(
+                "ROM LIBRARY · Could not start scan. Refresh to retry."
+            )
+            return
+        try:
+            self.root.after(60, lambda: self._poll_rom_scan(generation, result))
+        except Exception:
+            cancel.set()
+            self._rom_scan_generation += 1
+            if not self._closing:
+                self.library_summary.set("ROM LIBRARY · Scan interrupted. Refresh to retry.")
 
-    def _poll_rom_scan(self, generation, result):
+    def _poll_rom_scan(self, generation, result, polls=0):
         if generation != self._rom_scan_generation or self._closing:
             return
         try:
             games, error = result.get_nowait()
         except Empty:
-            self.root.after(90, lambda: self._poll_rom_scan(generation, result))
+            if polls >= MAX_ROM_SCAN_POLLS:
+                self._expire_rom_scan(generation)
+                return
+            try:
+                self.root.after(90, lambda: self._poll_rom_scan(generation, result, polls+1))
+            except Exception:
+                self._expire_rom_scan(generation)
             return
 
         if error:
@@ -380,6 +418,20 @@ class LibraryMixin:
         self._rom_results = tuple(games)
         self._rom_results_ready = True
         self._render_library_page(0)
+
+    def _expire_rom_scan(self, generation):
+        """Revoke a timed-out poll; a native worker may still be blocked."""
+        if generation != self._rom_scan_generation or self._closing:
+            return
+        self._rom_scan_generation += 1
+        cancel = getattr(self, "_rom_scan_cancel", None)
+        if cancel is not None:
+            cancel.set()
+        self._rom_results_ready = False
+        self.library_summary.set(
+            "ROM LIBRARY · Scan stopped waiting for storage. "
+            "Check the drive and refresh."
+        )
 
     def _render_rom_batch(self, games, index, generation):
         """Create a small number of thumbnails per UI tick to retain responsiveness."""
