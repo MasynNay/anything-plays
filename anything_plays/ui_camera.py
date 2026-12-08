@@ -682,10 +682,12 @@ class CameraMixin:
         primary = locate_targets(
             frame, self.cfg['rgb'], tol, area, max_targets=limit, hsv=hsv
         )
+        from anything_plays.secondary_detection import secondary_detection
+        tol2, area2, limit2 = secondary_detection(self.cfg, tol, area, limit)
         secondary = (
             locate_targets(
                 frame, self.cfg.get('rgb2', [255, 30, 180]),
-                tol, area, max_targets=limit, hsv=hsv,
+                tol2, area2, max_targets=limit2, hsv=hsv,
             ) if self.color2_enabled.get() else []
         )
         suppressed = 0
@@ -762,6 +764,9 @@ class CameraMixin:
                     frame_generation, id(self.emu), id(self.external_input),
                     self.system_key.get(), self.camera_input_mode.get(), frames,
                     second_player_requested, self.color2_enabled.get(),
+                    tol, area, limit, tol2, area2, limit2,
+                    tuple(self.cfg["rgb"]), tuple(self.cfg.get("rgb2", [255,30,180])),
+                    self.cfg.get("cross_color_guard") is True,
                     tuple(mapping.items()), tuple(secondary_mapping.items()),
                     tuple((name, tuple(rect)) for name, rect in self.cfg["zones"].items()),
                     tuple((name, tuple(rect)) for name, rect in secondary_zones.items())

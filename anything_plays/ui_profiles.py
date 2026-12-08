@@ -685,6 +685,7 @@ class ProfilesMixin:
             f'Secondary geometry: {"independent" if "zones2" in imported else "shared"}\n'
             f'Cross-color overlap guard: {"on" if imported.get("cross_color_guard") is True else "off"}\n'
             f'Press confirmation: {imported.get("press_confirmation_frames", 1)} frame(s)\n'
+            f'Secondary detection: {"independent" if "secondary_detection" in imported else "shared"}\n'
             f'Appearance theme: {theme or "keep current"}\n'
             f'Format: {"legacy profile (review console carefully)" if legacy else "version 1"}\n\n'
             'This replaces camera controls for the selected console only. '
