@@ -53,3 +53,24 @@ def propose_grid_repair(model,color=0):
         if b.overlap>a.overlap+1e-12:
             raise ValueError("Proposed grid would increase overlap.")
     return LayoutProposal(color,shared,changed,before,after,proposed)
+
+
+def routing_signature(model):
+    """Include rectangle ordering, which matters for first-hit routing."""
+    return (model.system, model.embedded, copy.deepcopy(model.profile),
+            tuple(model.profile["zones"]),
+            tuple(model.profile.get("zones2", {})))
+
+
+def prepare_repair_profile(system, current, current_model, baseline, color):
+    """Recompute a reviewed proposal on current routing, preserving all other settings."""
+    from anything_plays.portable_profiles import make_bundle
+    if routing_signature(current_model) != baseline or system != current_model.system:
+        raise ValueError("Layout or routing changed; reopen the playground.")
+    proposal=propose_grid_repair(current_model,color)
+    if not proposal.changed:
+        raise ValueError("No layout repair is needed.")
+    key="zones2" if color==1 and current_model.separate_geometry else "zones"
+    portable=make_bundle(system,current)["profile"]
+    portable[key]=copy.deepcopy(proposal.proposed.profile[key])
+    return portable

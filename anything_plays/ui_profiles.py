@@ -667,7 +667,7 @@ class ProfilesMixin:
             return
         return self.apply_portable_controls(system, imported, theme, legacy=legacy)
 
-    def apply_portable_controls(self, system, imported, theme=None, *, legacy=False):
+    def apply_portable_controls(self, system, imported, theme=None, *, legacy=False, layout_repair=None):
         """Shared confirmed, transactional import and named-preset application."""
         if (self.system_key.get() != system
                 or getattr(self, "_calibration_window", None) is not None):
@@ -695,6 +695,13 @@ class ProfilesMixin:
             'You can undo this import afterward.\n\n'
             'Apply these settings?'
         )
+        if layout_repair is not None:
+            description = (
+                "Apply the reviewed grid repair to the selected console? "
+                "Only the affected geometry will change. Mappings, detection, "
+                "other controls and local artwork remain unchanged. Object "
+                "controls will stop. Use Undo import to restore the previous layout."
+            )
         if not messagebox.askyesno(
                 'Review control-profile import', description,
                 parent=self.root):
@@ -706,6 +713,12 @@ class ProfilesMixin:
                 raise ValueError('Selected console or calibration changed during import.')
             self.read_settings()
             previous = copy.deepcopy(self.cfg)
+            if layout_repair is not None:
+                from anything_plays.layout_repair import prepare_repair_profile
+                from anything_plays.ui_control_playground import snapshot_playground
+                baseline, color = layout_repair
+                imported = prepare_repair_profile(
+                    system, previous, snapshot_playground(self), baseline, color)
             candidate = merge_portable_profile(system, previous, imported)
         except (ValueError, TypeError, tk.TclError) as exc:
             messagebox.showerror(
