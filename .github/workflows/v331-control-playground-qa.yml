@@ -1,0 +1,55 @@
+name: 3.3.1 | Synthetic control playground
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v331-control-playground-qa.yml'
+      - 'anything_plays/control_playground.py'
+      - 'anything_plays/ui_control_playground.py'
+      - 'anything_plays/ui_tracking_panel.py'
+      - 'anything_plays/tracking.py'
+      - 'anything_plays/press_confirmation.py'
+      - 'tests/test_v331_control_playground.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v331-control-playground-qa.yml'
+      - 'anything_plays/control_playground.py'
+      - 'anything_plays/ui_control_playground.py'
+      - 'anything_plays/ui_tracking_panel.py'
+      - 'tests/test_v331_control_playground.py'
+permissions:
+  contents: read
+jobs:
+  playground:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x64, runner: ubuntu-24.04}
+          - {target: windows-x64, runner: windows-latest}
+          - {target: macos-arm64, runner: macos-15}
+          - {target: macos-x64, runner: macos-15-intel}
+    runs-on: ${{ matrix.runner }}
+    name: Control playground | ${{ matrix.target }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install "numpy>=1.26,<3" "opencv-python-headless>=4.8,<5" "Pillow>=10,<13"
+      - name: Prepare Tk display
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Synthetic routing and actual Tk
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python -m unittest discover -s tests -p 'test_v331_control_playground.py' -v
+      - name: Synthetic routing and platform UI
+        if: runner.os != 'Linux'
+        run: python -m unittest discover -s tests -p 'test_v331_control_playground.py' -v
+      - name: Existing routing and confirmation contracts
+        shell: bash
+        run: |
+          python -m unittest discover -s tests -p 'test_v331_press_confirmation.py' -v
+          python -m unittest discover -s tests -p 'test_v331_cross_color_guard.py' -v
+          python -m unittest discover -s tests -p 'test_v331_independent_secondary_zones.py' -v

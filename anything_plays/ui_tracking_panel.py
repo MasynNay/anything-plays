@@ -257,6 +257,13 @@ def build_tracking_panel(app, right):
     )
     ttk.Button(behavior, text="Tracking stabilization…",
                command=lambda: _configure_press_confirmation(app)).pack(fill="x", pady=(0, 8))
+    def open_playground():
+        from anything_plays.ui_control_playground import show_control_playground
+        show_control_playground(app)
+    ttk.Button(
+        behavior, text="Control playground…", command=open_playground,
+        style="Compact.TButton",
+    ).pack(fill="x", pady=(0, 8))
     mode_row = ttk.Frame(behavior)
     mode_row.pack(fill="x")
     ttk.Label(
