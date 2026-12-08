@@ -251,6 +251,22 @@ class LayoutMixin:
         # Navigation gets a dedicated row: shrinking the game pane must never
         # hide or crush Previous / Next behind the library status text.
         ttk.Label(library_header, textvariable=self.library_summary).pack(fill='x')
+        search_row = ttk.Frame(self.library_strip)
+        search_row.pack(fill='x', pady=(0, 5))
+        self.rom_search = tk.StringVar(value='')
+        ttk.Label(search_row, text='Find game').pack(side='left')
+        ttk.Entry(search_row, textvariable=self.rom_search, width=12).pack(
+            side='left', fill='x', expand=True, padx=(6, 5))
+        ttk.Button(search_row, text='Clear', style='Compact.TButton',
+                   command=lambda: self.rom_search.set('')).pack(side='left', padx=(0, 5))
+        self.rom_page_previous = ttk.Button(
+            search_row, text='◀ Page', style='Compact.TButton', state='disabled',
+            command=lambda: self.change_rom_page(-1))
+        self.rom_page_previous.pack(side='left', padx=(0, 3))
+        self.rom_page_next = ttk.Button(
+            search_row, text='Page ▶', style='Compact.TButton', state='disabled',
+            command=lambda: self.change_rom_page(1))
+        self.rom_page_next.pack(side='left')
         shelf_actions = ttk.Frame(self.library_strip)
         shelf_actions.pack(fill='x', pady=(0, 6))
         shelf_actions.columnconfigure(0, weight=1, uniform='shelf_actions')
@@ -296,6 +312,7 @@ class LayoutMixin:
             game, text='Embedded emulation · Local inputs only · No global keyboard injection',
             style='Helper.TLabel', wraplength=490,
         ).pack(anchor='w', pady=(2, 6))
+        self.rom_search.trace_add('write', self.on_rom_search_changed)
         self.populate_inline_library()
 
 

@@ -109,7 +109,7 @@ Acceptance: bounded geometry across supported render sizes, both source orders, 
 
 ## Multiplayer and tracking reliability
 
-Independent secondary mappings and the opt-in cross-color overlap guard are merged into development source. Separate secondary geometry and consecutive-frame press confirmation are implemented on the verification branch. The latter offers 1–5 consecutive observations per new port/button press, releases absent held buttons immediately, and resets pending presses on routing or session changes. Default immediate behavior is preserved. These are optional local controls, not persistent object recognition. See [secondary mappings](V3_3_SECONDARY_MAPPINGS.md), [secondary geometry](V3_3_SECONDARY_GEOMETRY.md), [cross-color protection](V3_3_CROSS_COLOR_GUARD.md) and [tracking stabilization](V3_3_TRACKING_STABILIZATION.md).
+Independent secondary mappings and the opt-in cross-color overlap guard are merged into development source. Separate secondary geometry and consecutive-frame press confirmation have merged into development source. The latter offers 1–5 consecutive observations per new port/button press, releases absent held buttons immediately, and resets pending presses on routing or session changes. Default immediate behavior is preserved. These are optional local controls, not persistent object recognition. See [secondary mappings](V3_3_SECONDARY_MAPPINGS.md), [secondary geometry](V3_3_SECONDARY_GEOMETRY.md), [cross-color protection](V3_3_CROSS_COLOR_GUARD.md) and [tracking stabilization](V3_3_TRACKING_STABILIZATION.md).
 
 Independent secondary detection extends this work with optional per-color tolerance, minimum contour area and target count, plus an explicit sample-only comparison window. Primary detection and older shared defaults are unchanged. See [secondary detection](V3_3_SECONDARY_DETECTION.md). The sample reports component counts, not verified identity or measured accuracy.
 
@@ -117,9 +117,29 @@ Acceptance: four-platform profile and native-input tests, real Tk editor and set
 
 Follow-on roadmap: richer per-setting change summaries, measured accessibility usability improvements, further creator capture customization and multiplayer mapping. No account, server or automatic upload is required. This increment does not yet include a community catalog or sync service.
 
-## Future ideas — not committed
+## Next release gate — 3.3.1
 
-After stability, usability and performance improve, explore more accessible multiplayer mapping, community-shareable nonprivate control presets, better first-run tutorials, cross-device configuration transfer and additional streamer customization. New console families, web-play editions or streaming services are **not** automatic priorities: they require clear user value, compatible sources and legal packaging review.
+The development source now includes independent secondary zones and detector tuning, calibration sample analysis, pixel-equivalent lower-allocation tracking, and a durable, opt-in local hardware acceptance checklist. These are not in the published 3.3.0 downloads. Complete the four-target native installer, upgrade/rollback, device, GameCube A/V, OBS and rights/source gates in [#247](https://github.com/MasynNay/anything-plays/issues/247) before any new public installer. Synthetic and hosted CI evidence is not physical-device certification.
+
+**Large library browsing:** search every discovered title by case-insensitive words and navigate bounded pages without opening ROMs or performing another directory scan. Keep the existing artwork and shelf, directory/file limits, and local-only behavior. See [library navigation](V3_3_ROM_LIBRARY_NAVIGATION.md). Acceptance: search beyond the former 300-game display cap, no stale render after rapid filter/page/system changes, real Tk smoke, full source regression and four-host tests.
+
+## Future product roadmap — proposals, not release commitments
+
+The product should be recognizable for turning anything that moves into a game controller. Retain the original visual identity, existing supported systems and offline operation. New ideas should have a demonstrable user benefit, bounded implementation, reproducible tests and an opt-in default where appropriate.
+
+| Priority | Proposal | Definition of success |
+| --- | --- | --- |
+| 3.3.1 first | Verified release candidate | Exact-source four native installers, clear upgrade/rollback, no data loss, tested real hardware and accurate notices. |
+| 3.4 candidate | Live tracking inspector and replayable synthetic test lab | Explain detected components, zone hits, confirmation and suppression; compare settings on generated scenarios without storing camera footage or arming the emulator. |
+| 3.4 candidate | ROM collection organization | Local favorites, recently played, title search and explicit sort/filter; retain paths only in local preferences, distinguish missing media, never auto-launch. |
+| 3.4 candidate | Input playground and accessibility presets | Simulate P1/P2 motion and mappings without a camera/game, visualize active buttons, add optional larger targets and keyboard-only setup with independent usability tests. |
+| 3.5 exploration | Creator performance dashboard | Optional session-scoped software frame timing, dropped-image and audio counters; export allowlisted aggregate evidence, not video or device identifiers. |
+| 3.5 exploration | Safer save management | Explicit offline backup/restore with preview, integrity checks, no writes during live native sessions, and independent SRAM/GameCube memory-card tests; no automatic destructive restore. |
+| 3.5 exploration | Multi-object identity experiments | Local opt-in target association and occlusion experiments; measure identity switches and false inputs on synthetic and consenting real samples, default to safe release when uncertain. |
+| Later research | Shareable creator packs and richer stream compositions | Versioned settings-only bundles combining control layouts and creator scenes; no ROMs, device paths, images or credentials; validate import and undo. |
+| Later research | Additional console families or browser companion | Only after demand, compatibility, performance, legal packaging and a clear advantage over the desktop app are demonstrated. |
+
+Do not treat this list as a promise of a specific version or release date. Prioritize the physical acceptance gate and avoid changing the original graphics just to make a release look larger.
 
 ## Release and security policy
 
