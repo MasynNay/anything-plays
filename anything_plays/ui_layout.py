@@ -267,6 +267,14 @@ class LayoutMixin:
             search_row, text='Page ▶', style='Compact.TButton', state='disabled',
             command=lambda: self.change_rom_page(1))
         self.rom_page_next.pack(side='left')
+        collection_row = ttk.Frame(self.library_strip)
+        collection_row.pack(fill='x', pady=(0, 5))
+        self.rom_favorites_only = tk.BooleanVar(value=False)
+        ttk.Checkbutton(collection_row, text='Favorites only',
+                        variable=self.rom_favorites_only,
+                        command=self.on_rom_search_changed).pack(side='left')
+        ttk.Button(collection_row, text='Manage favorites…', style='Compact.TButton',
+                   command=self.open_rom_favorites).pack(side='right')
         shelf_actions = ttk.Frame(self.library_strip)
         shelf_actions.pack(fill='x', pady=(0, 6))
         shelf_actions.columnconfigure(0, weight=1, uniform='shelf_actions')

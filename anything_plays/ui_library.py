@@ -12,6 +12,7 @@ from anything_plays.systems import SYSTEMS
 from anything_plays.cartridge_art import cartridge_image, cartridge_font
 from anything_plays.rom_library import scan_rom_directory, find_cover_art
 from anything_plays.rom_shelf import select_rom_page, ROM_PAGE_SIZE
+from anything_plays.rom_favorites import FavoriteStore, favorite_id
 from anything_plays.rom_library import MAX_GAMES
 from anything_plays.launch_error_messages import safe_launch_failure
 
@@ -287,12 +288,55 @@ class LibraryMixin:
         if getattr(self, "_rom_results_ready", False) and not self._closing:
             self._render_library_page(getattr(self, "_rom_page_index", 0) + direction)
 
+    def _load_rom_favorites(self):
+        self._rom_favorite_keys = set()
+        self._rom_favorites_error = False
+        if getattr(self, "rom_favorites_only", None) is None:
+            return
+        try:
+            store = FavoriteStore(self.preferences_path.with_name("rom_favorites.json"))
+            self._rom_favorite_keys = store.load().get(self.system_key.get(), set())
+        except (OSError, ValueError):
+            self._rom_favorites_error = True
+
+    def open_rom_favorites(self):
+        if not getattr(self, "_rom_results_ready", False) or self._closing:
+            messagebox.showinfo("ROM favorites", "Choose and scan a ROM folder first.",
+                                parent=self.root)
+            return
+        from anything_plays.ui_rom_favorites import show_rom_favorites
+        system = self.system_key.get()
+        generation = self._rom_scan_generation
+
+        def current():
+            return (not self._closing and self._rom_results_ready
+                    and self._rom_scan_generation == generation
+                    and self.system_key.get() == system)
+
+        def changed(keys):
+            if current():
+                self._rom_favorite_keys = set(keys)
+                self._rom_favorites_error = False
+                self._render_library_page(getattr(self, "_rom_page_index", 0))
+
+        return show_rom_favorites(
+            self, FavoriteStore(self.preferences_path.with_name("rom_favorites.json")),
+            system, self._rom_results, current=current, on_change=changed,
+        )
+
     def _render_library_page(self, index):
         """Filter the completed scan; only the current page owns Tk images."""
         games = getattr(self, "_rom_results", ())
         search = getattr(self, "rom_search", None)
         query = search.get() if search is not None else ""
-        page = select_rom_page(games, query, index)
+        system = self.system_key.get()
+        favorite_keys = getattr(self, "_rom_favorite_keys", set())
+        favorite_count = sum(favorite_id(system, rom) in favorite_keys for rom in games) if favorite_keys else 0
+        filter_var = getattr(self, "rom_favorites_only", None)
+        favorites_only = bool(filter_var is not None and filter_var.get()
+                              and not getattr(self, "_rom_favorites_error", False))
+        selection = tuple(rom for rom in games if favorite_id(system, rom) in favorite_keys) if favorites_only else games
+        page = select_rom_page(selection, query, index)
         self._rom_page_index = page.index
         self._clear_library_tiles()
         self._update_rom_page_buttons(page.index > 0, page.index + 1 < page.pages)
@@ -300,12 +344,18 @@ class LibraryMixin:
         limit_note = " · Scan limit reached" if count >= MAX_GAMES else ""
         match_note = f" · {page.total} match(es)" if query.strip() else ""
         page_note = f" · Page {page.index + 1}/{page.pages}" if page.total else ""
+        favorite_note = (f" · {favorite_count} favorite(s)" if filter_var is not None else "")
+        if favorites_only:
+            favorite_note += " · Favorites only"
+        if getattr(self, "_rom_favorites_error", False):
+            favorite_note = " · Favorites unavailable; showing all games"
         self.library_summary.set(
-            f"ROM LIBRARY · {count} game(s){match_note}{page_note}{limit_note}"
+            f"ROM LIBRARY · {count} game(s){match_note}{page_note}{limit_note}{favorite_note}"
         )
         if not page.games:
             ttk.Label(
-                self.library_grid, text="No matching titles. Clear the search to see all games.",
+                self.library_grid, text=("No matching favorites. Clear search or turn off Favorites only."
+                                         if favorites_only else "No matching titles. Clear the search to see all games."),
             ).pack(padx=8, pady=40)
             return
         self._render_rom_batch(page.games, 0, self._rom_render_generation)
@@ -330,6 +380,9 @@ class LibraryMixin:
             search = getattr(self, "rom_search", None)
             if search is not None:
                 search.set("")
+            favorites = getattr(self, "rom_favorites_only", None)
+            if favorites is not None:
+                favorites.set(False)
         self._rom_results_context = context
         if not folder:
             self.library_summary.set("ROM LIBRARY · Choose a ROM folder above")
@@ -416,6 +469,7 @@ class LibraryMixin:
             return
 
         self._rom_results = tuple(games)
+        self._load_rom_favorites()
         self._rom_results_ready = True
         self._render_library_page(0)
 
@@ -454,7 +508,9 @@ class LibraryMixin:
             cartridge.is_cartridge_tile = True
             cartridge.pack()
             caption = ttk.Label(
-                tile, text=rom.stem, width=24, anchor="center", cursor="hand2",
+                tile, text=("★ " if favorite_id(self.system_key.get(), rom)
+                            in getattr(self, "_rom_favorite_keys", set()) else "") + rom.stem,
+                width=24, anchor="center", cursor="hand2",
             )
             caption.pack()
             for widget in (cartridge, caption, tile):

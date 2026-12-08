@@ -23,19 +23,22 @@ class RomPage:
     pages: int
 
 
+def matching_roms(games, query=""):
+    """Filter already discovered titles without touching the filesystem."""
+    words = _search_text(str(query)[:MAX_QUERY_CHARS]).split()
+    if not words:
+        return tuple(games)
+    return tuple(game for game in games
+                 if all(word in _search_text(game.stem) for word in words))
+
+
 def select_rom_page(games, query="", index=0):
     """Keep discovery order and make every discovered game reachable.
 
     Multiple whitespace-separated terms all match the normalized title.
     No regex, paths, filesystem access, or new background worker.
     """
-    words = _search_text(str(query)[:MAX_QUERY_CHARS]).split()
-    if words:
-        matches = tuple(game for game in games
-                        if all(word in _search_text(game.stem)
-                               for word in words))
-    else:
-        matches = tuple(games)
+    matches = matching_roms(games, query)
     total = len(matches)
     pages = max(1, (total + ROM_PAGE_SIZE - 1) // ROM_PAGE_SIZE)
     index = min(max(0, index), pages - 1)
