@@ -564,6 +564,7 @@ class CameraMixin:
         self.read_settings()
         self.profile_store.put(self.system_key.get(), self.cfg)
         self._last_camera_pulses.clear()
+        self._press_confirmation = None
         if (self.color2_enabled.get()
                 and self.color2_player.get() == 'Player 2'
                 and self.system_key.get() not in TWO_PLAYER_SYSTEMS):
@@ -694,6 +695,8 @@ class CameraMixin:
         secondary_mapping = self.cfg.get("mapping2")
         if not isinstance(secondary_mapping, dict):
             secondary_mapping = mapping
+        secondary_zones = self.cfg.get("zones2")
+        separate_geometry = isinstance(secondary_zones, dict)
         active_zones = set()
         buttons = {0: set(), 1: set()}
         # Draw contours only AFTER dispatching gameplay input. Rendering
@@ -714,15 +717,17 @@ class CameraMixin:
                 second_player_allowed and self.external_input is None
             )
             tracker_mapping = mapping if tracker == 0 else secondary_mapping
+            separate = tracker == 1 and separate_geometry
+            tracker_zones = secondary_zones if separate else self.cfg["zones"]
             for center, contour in matches:
                 annotations.append((center, contour, contour_color))
                 zone = zone_at(
-                    center, (w, h), self.cfg['zones'], tracker_mapping,
-                    self.shuffle_enabled.get(),
+                    center, (w, h), tracker_zones, tracker_mapping,
+                    self.shuffle_enabled.get() and not separate,
                 )
                 if zone is None:
                     continue
-                active_zones.add(zone)
+                active_zones.add(("secondary", zone) if separate else zone)
                 if zone == 'Shuffle':
                     shuffle_seen = True
                 elif valid_port:
@@ -730,12 +735,43 @@ class CameraMixin:
                     if button != DISABLED_MAPPING:
                         buttons[port].add(button)
 
+        shuffled = False
         if not shuffle_seen:
             self._shuffle_latched = False
         if (shuffle_seen and self.armed and self.shuffle_enabled.get()
                 and not self._shuffle_latched):
             self._shuffle_latched = True
             self.shuffle_zones()
+            shuffled = True
+
+        from anything_plays.press_confirmation import PressConfirmation, confirmed_frame_count
+        frames = confirmed_frame_count(self.cfg.get("press_confirmation_frames"))
+        pending = 0
+        if self.armed and frames > 1:
+            if shuffled:
+                # The current observation describes the pre-shuffle layout.
+                self._press_confirmation = None
+                buttons = {0: set(), 1: set()}
+            else:
+                gate = getattr(self, "_press_confirmation", None)
+                if type(gate) is not PressConfirmation:
+                    gate = self._press_confirmation = PressConfirmation()
+                # Context includes the active routing and layout, not camera
+                # pixels. Edits and session changes revoke pending presses.
+                context = (
+                    frame_generation, id(self.emu), id(self.external_input),
+                    self.system_key.get(), self.camera_input_mode.get(), frames,
+                    second_player_requested, self.color2_enabled.get(),
+                    tuple(mapping.items()), tuple(secondary_mapping.items()),
+                    tuple((name, tuple(rect)) for name, rect in self.cfg["zones"].items()),
+                    tuple((name, tuple(rect)) for name, rect in secondary_zones.items())
+                    if separate_geometry else (),
+                )
+                raw_count = sum(map(len, buttons.values()))
+                buttons = gate.update(buttons, frames, context)
+                pending = raw_count - sum(map(len, buttons.values()))
+        else:
+            self._press_confirmation = None
 
         if self.armed:
             if self.external_input is not None:
@@ -811,6 +847,8 @@ class CameraMixin:
                 )
             if suppressed:
                 message += f" · Overlap guard: {suppressed} ambiguous detections suppressed"
+            if pending:
+                message += f" · Confirming {pending} button(s) ({frames} frames)"
             try:
                 if self.action.get() != message:
                     self.action.set(message)

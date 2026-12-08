@@ -82,6 +82,11 @@ def _open_secondary_mapping(app):
     return show_secondary_mapping(app)
 
 
+def _open_secondary_zones(app):
+    from anything_plays.ui_secondary_zones import show_secondary_zones
+    return show_secondary_zones(app)
+
+
 def _configure_overlap_guard(app):
     from tkinter import messagebox
     from anything_plays.portable_profiles import make_bundle
@@ -114,6 +119,40 @@ def _configure_overlap_guard(app):
         app.apply_portable_controls(system, profile)
     except (OSError, ValueError, TypeError, tk.TclError):
         messagebox.showerror("Cross-color overlap guard",
+                             "Could not update tracking settings.", parent=app.root)
+
+
+def _configure_press_confirmation(app):
+    from tkinter import messagebox, simpledialog
+    from anything_plays.portable_profiles import make_bundle
+    from anything_plays.press_confirmation import confirmed_frame_count
+    if getattr(app, "_calibration_window", None) is not None:
+        messagebox.showinfo("Press confirmation", "Finish calibration first.", parent=app.root)
+        return
+    system = app.system_key.get()
+    current = confirmed_frame_count(app.cfg.get("press_confirmation_frames"))
+    frames = simpledialog.askinteger(
+        "Tracking stabilization",
+        "Confirm new button presses for 1–5 consecutive camera frames.\n"
+        "1 = immediate (default). Higher values reduce brief false presses "
+        "but add activation delay. Held buttons still release immediately.",
+        initialvalue=current, minvalue=1, maxvalue=5, parent=app.root,
+    )
+    if frames is None or frames == current:
+        return
+    if (app.system_key.get() != system
+            or getattr(app, "_calibration_window", None) is not None):
+        return
+    try:
+        app.read_settings()
+        profile = make_bundle(system, app.cfg)["profile"]
+        if frames == 1:
+            profile.pop("press_confirmation_frames", None)
+        else:
+            profile["press_confirmation_frames"] = frames
+        app.apply_portable_controls(system, profile)
+    except (OSError, ValueError, TypeError, tk.TclError):
+        messagebox.showerror("Tracking stabilization",
                              "Could not update tracking settings.", parent=app.root)
 
 
@@ -192,6 +231,11 @@ def build_tracking_panel(app, right):
     ).pack(fill="x", pady=(8, 0))
 
     ttk.Button(
+        app.secondary_color_controls, text="Draw secondary zones…",
+        command=lambda: _open_secondary_zones(app),
+    ).pack(fill="x", pady=(5, 0))
+
+    ttk.Button(
         app.secondary_color_controls, text="Cross-color overlap guard…",
         command=lambda: _configure_overlap_guard(app),
     ).pack(fill="x", pady=(5, 0))
@@ -201,6 +245,8 @@ def build_tracking_panel(app, right):
         "Decide how an object activates a button while it is inside "
         "one of your camera zones.",
     )
+    ttk.Button(behavior, text="Tracking stabilization…",
+               command=lambda: _configure_press_confirmation(app)).pack(fill="x", pady=(0, 8))
     mode_row = ttk.Frame(behavior)
     mode_row.pack(fill="x")
     ttk.Label(

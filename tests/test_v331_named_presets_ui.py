@@ -112,6 +112,58 @@ class NamedPresetWindowTests(unittest.TestCase):
         self.app.undo_profile_import()
         self.assertNotIn("mapping2", self.app.cfg)
 
+    def test_independent_secondary_geometry_editor_drag_apply_and_undo(self):
+        from anything_plays.ui_secondary_zones import show_secondary_zones
+        import copy
+        old_zones = copy.deepcopy(self.app.cfg["zones"])
+        # Transient children of a withdrawn root never map on X11.
+        # Map the parent and process actual window events before dragging.
+        self.root.deiconify()
+        self.root.update()
+        editor = show_secondary_zones(self.app)
+        self.root.update()
+        self.assertTrue(editor.winfo_viewable())
+        check = next(w for w in descendants(editor) if isinstance(w, ttk.Checkbutton))
+        check.invoke()
+        combo = next(w for w in descendants(editor) if isinstance(w, ttk.Combobox))
+        combo.set("A")
+        canvas = next(w for w in descendants(editor) if isinstance(w, tk.Canvas))
+        width, height = canvas.winfo_width(), canvas.winfo_height()
+        self.assertGreater(width, 100)
+        self.assertGreater(height, 100)
+        canvas.event_generate("<ButtonPress-1>", x=round(width*.2), y=round(height*.2))
+        canvas.event_generate("<ButtonRelease-1>", x=round(width*.6), y=round(height*.7))
+        apply = next(w for w in descendants(editor)
+                     if isinstance(w, ttk.Button) and w.cget("text") == "Apply geometry")
+        with patch("anything_plays.ui_profiles.messagebox.askyesno", return_value=True):
+            apply.invoke()
+        self.assertEqual(self.app.cfg["zones"], old_zones)
+        rect = self.app.cfg["zones2"]["A"]
+        for actual, expected in zip(rect, (.2,.2,.6,.7)):
+            self.assertAlmostEqual(actual, expected, delta=.01)
+        self.app.stop_controls.assert_called_once()
+        self.app.undo_profile_import()
+        self.assertNotIn("zones2", self.app.cfg)
+        self.assertEqual(self.app.cfg["zones"], old_zones)
+
+    def test_tracking_stabilization_confirmation_cancel_apply_and_undo(self):
+        from anything_plays.ui_tracking_panel import _configure_press_confirmation
+        with patch("tkinter.simpledialog.askinteger", return_value=None):
+            _configure_press_confirmation(self.app)
+        self.app.stop_controls.assert_not_called()
+        with patch("tkinter.simpledialog.askinteger", return_value=3), patch(
+                "anything_plays.ui_profiles.messagebox.askyesno", return_value=False):
+            _configure_press_confirmation(self.app)
+        self.assertNotIn("press_confirmation_frames", self.app.cfg)
+        self.app.stop_controls.assert_not_called()
+        with patch("tkinter.simpledialog.askinteger", return_value=3), patch(
+                "anything_plays.ui_profiles.messagebox.askyesno", return_value=True):
+            _configure_press_confirmation(self.app)
+        self.assertEqual(self.app.cfg["press_confirmation_frames"], 3)
+        self.app.stop_controls.assert_called_once()
+        self.app.undo_profile_import()
+        self.assertNotIn("press_confirmation_frames", self.app.cfg)
+
     def test_save_apply_undo_and_delete_numeric_label(self):
         self.app.cfg["tolerance"] = 14
         with patch("anything_plays.ui_named_presets.simpledialog.askstring",
