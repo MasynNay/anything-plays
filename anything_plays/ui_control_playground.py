@@ -169,7 +169,13 @@ def show_control_playground(app):
     def compare_scenarios():
         from anything_plays.ui_scenario_lab import show_scenario_lab
         show_scenario_lab(window,model)
-    ttk.Button(footer,text="Scenario lab…",command=compare_scenarios).pack(side="left",padx=(0,5))
+    labs = ttk.Frame(body)
+    labs.pack(fill="x", pady=(6,0))
+    ttk.Button(labs,text="Scenario lab…",command=compare_scenarios).pack(side="left",padx=(0,5))
+    def inspect_layout():
+        from anything_plays.ui_layout_audit import show_layout_audit
+        show_layout_audit(window,model)
+    ttk.Button(labs,text="Layout inspector…",command=inspect_layout).pack(side="left",padx=(0,5))
     ttk.Button(footer, text="Close", command=close).pack(side="right")
     window.protocol("WM_DELETE_WINDOW", close)
     window.bind("<Escape>", lambda _event: close())

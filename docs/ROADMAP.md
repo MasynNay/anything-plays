@@ -125,6 +125,8 @@ The development source now includes independent secondary zones and detector tun
 
 **Synthetic input lab:** the control playground is merged. The scenario lab compares identical generated movement sequences across confirmation thresholds and optional overlap protection without mutating live settings. See [scenario lab](V3_3_SCENARIO_LAB.md). The observations explain routing and stabilization, not actual detection accuracy or game latency.
 
+**Layout inspector:** a read-only geometric audit partitions the normalized frame at every enabled zone boundary, calculates actual first-hit area, explains complete/partial shadowing and per-object reachable actions, and illustrates overlaps and uncovered space. See [layout inspection](V3_3_LAYOUT_INSPECTOR.md). It intentionally does not change custom layouts or diagnose physical accessibility.
+
 ## Future product roadmap — proposals, not release commitments
 
 The product should be recognizable for turning anything that moves into a game controller. Retain the original visual identity, existing supported systems and offline operation. New ideas should have a demonstrable user benefit, bounded implementation, reproducible tests and an opt-in default where appropriate.
@@ -137,10 +139,12 @@ The product should be recognizable for turning anything that moves into a game c
 | 3.4 candidate | Input playground and accessibility presets | Simulate P1/P2 motion and mappings without a camera/game, visualize active buttons, add optional larger targets and keyboard-only setup with independent usability tests. |
 | 3.5 exploration | Creator performance dashboard | Optional session-scoped software frame timing, dropped-image and audio counters; export allowlisted aggregate evidence, not video or device identifiers. |
 | 3.5 exploration | Safer save management | Explicit offline backup/restore with preview, integrity checks, no writes during live native sessions, and independent SRAM/GameCube memory-card tests; no automatic destructive restore. |
-| 3.4 research | Layout coverage and collision audit | Highlight unreachable or overlapping enabled zones with deterministic geometric samples; offer safe, previewed corrections and preserve original layouts. |
+| 3.4 research | Guided layout repair | Build on the geometric inspector with side-by-side, explicitly accepted repair proposals and undo. Never automatically change intentional overlapping or disabled controls. |
 | 3.5 research | Repeatable motion challenge packs | Curated generated position sequences for onboarding, access needs and regression comparisons; never include recorded camera footage by default. |
 | 3.5 exploration | Multi-object identity experiments | Local opt-in target association and occlusion experiments; measure identity switches and false inputs on synthetic and consenting real samples, default to safe release when uncertain. |
 | Later research | Shareable creator packs and richer stream compositions | Versioned settings-only bundles combining control layouts and creator scenes; no ROMs, device paths, images or credentials; validate import and undo. |
+| 3.5 research | Input recipes and adaptive practice | Combine controller presets, calibration guidance and generated exercises for a particular play style; evaluate actual setup time and deliberate user acceptance. |
+| Later research | Multi-camera workspace | Investigate independently calibrated cameras and explicit player assignment, timestamp skew and safe loss handling; require measured CPU budgets and real-device QA before promising support. |
 | Later research | Additional console families or browser companion | Only after demand, compatibility, performance, legal packaging and a clear advantage over the desktop app are demonstrated. |
 
 Do not treat this list as a promise of a specific version or release date. Prioritize the physical acceptance gate and avoid changing the original graphics just to make a release look larger.

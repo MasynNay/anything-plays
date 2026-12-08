@@ -1,0 +1,48 @@
+name: 3.3.1 | Analytic layout inspector
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v331-layout-audit-qa.yml'
+      - 'anything_plays/layout_audit.py'
+      - 'anything_plays/control_playground.py'
+      - 'anything_plays/ui_layout_audit.py'
+      - 'anything_plays/ui_control_playground.py'
+      - 'tests/test_v331_layout_audit.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v331-layout-audit-qa.yml'
+      - 'anything_plays/layout_audit.py'
+      - 'anything_plays/ui_layout_audit.py'
+      - 'anything_plays/ui_control_playground.py'
+      - 'tests/test_v331_layout_audit.py'
+permissions:
+  contents: read
+jobs:
+  scenario:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x64, runner: ubuntu-24.04}
+          - {target: windows-x64, runner: windows-latest}
+          - {target: macos-arm64, runner: macos-15}
+          - {target: macos-x64, runner: macos-15-intel}
+    name: Layout inspector | ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install "numpy>=1.26,<3" "opencv-python-headless>=4.8,<5" "Pillow>=10,<13"
+      - name: Prepare Linux real Tk
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Layout audit and real Tk
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python -m unittest discover -s tests -p 'test_v331_layout_audit.py' -v
+      - name: Layout audit and available Tk
+        if: runner.os != 'Linux'
+        run: python -m unittest discover -s tests -p 'test_v331_layout_audit.py' -v
