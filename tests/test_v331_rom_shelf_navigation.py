@@ -134,7 +134,7 @@ class RealTkShelfTests(unittest.TestCase):
             app.rom_page_next.invoke()
             self.assertEqual(len(app.library_images), 12)
             self.assertIn("Page 2/2", app.library_summary.get())
-            self.assertEqual(app.rom_page_next.cget("state"), "disabled")
+            self.assertTrue(app.rom_page_next.instate(("disabled",)))
             app.rom_search.set("0059")
             root.after(180, root.quit)
             root.mainloop()
