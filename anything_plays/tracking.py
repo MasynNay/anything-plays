@@ -13,6 +13,38 @@ from anything_plays.system_profiles import DISABLED_MAPPING
 MAX_TRACKED_OBJECTS = 16
 
 
+def _hsv_color_mask(hsv, rgb, tolerance):
+    """Return the exact legacy color mask with bounded uint8 intermediates.
+
+    OpenCV's inRange evaluates hue/saturation/value together in native code.
+    The previous three int16 channel copies, three distance arrays and
+    boolean merge all scaled with camera resolution. Hue still wraps at
+    red's 0/179 boundary; saturation and value thresholds are unchanged.
+    This is a detector optimization, not a changed tracking sensitivity.
+    """
+    target = cv2.cvtColor(np.uint8([[rgb]]), cv2.COLOR_RGB2HSV)[0, 0]
+    hue, saturation, value = (int(channel) for channel in target)
+    radius = tolerance // 2 + 1
+    s_delta = max(35, tolerance * 3)
+    v_delta = max(45, tolerance * 4)
+    s_lo, s_hi = max(0, saturation - s_delta), min(255, saturation + s_delta)
+    v_lo, v_hi = max(0, value - v_delta), min(255, value + v_delta)
+
+    def segment(lo, hi):
+        return cv2.inRange(hsv, (lo, s_lo, v_lo), (hi, s_hi, v_hi))
+
+    if radius < 0:
+        return np.zeros(hsv.shape[:2], dtype=np.uint8)
+    if radius >= 90:
+        return segment(0, 179)
+    lo, hi = hue - radius, hue + radius
+    if lo < 0:
+        return cv2.bitwise_or(segment(0, hi), segment(lo + 180, 179))
+    if hi > 179:
+        return cv2.bitwise_or(segment(lo, 179), segment(0, hi - 180))
+    return segment(lo, hi)
+
+
 def locate_targets(frame, rgb, tolerance, min_area, *,
                    max_targets=MAX_TRACKED_OBJECTS, hsv=None):
     """Find multiple *independent* matching fish, not only the largest one.
@@ -27,18 +59,7 @@ def locate_targets(frame, rgb, tolerance, min_area, *,
     limit = max(1, min(MAX_TRACKED_OBJECTS, int(max_targets)))
     if hsv is None:
         hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-    target = cv2.cvtColor(np.uint8([[rgb]]), cv2.COLOR_RGB2HSV)[0, 0]
-    hue, saturation, value = (int(channel) for channel in target)
-    hue_image = hsv[:, :, 0].astype(np.int16)
-    hue_distance = np.abs(hue_image - hue)
-    hue_distance = np.minimum(hue_distance, 180 - hue_distance)
-    saturation_distance = np.abs(hsv[:, :, 1].astype(np.int16) - saturation)
-    value_distance = np.abs(hsv[:, :, 2].astype(np.int16) - value)
-    mask = (
-        (hue_distance <= tolerance // 2 + 1)
-        & (saturation_distance <= max(35, tolerance * 3))
-        & (value_distance <= max(45, tolerance * 4))
-    ).astype(np.uint8) * 255
+    mask = _hsv_color_mask(hsv, rgb, tolerance)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     eligible = (contour for contour in contours
