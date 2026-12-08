@@ -37,5 +37,7 @@ jobs:
         run: python -m pip install "numpy>=1.26,<3" "opencv-python-headless>=4.8,<5" "Pillow>=10,<13"
       - name: Exact full-frame and contour equivalence
         run: python -m unittest discover -s tests -p 'test_v331_tracking_mask.py' -v
+      - name: Run synthetic color-mask benchmark without enforcing host speed
+        run: python -m tools.benchmark_tracking_mask
       - name: Existing camera detection and second-object regressions
         run: python -m unittest discover -s tests -p 'test_v331_cross_color_guard.py' -v

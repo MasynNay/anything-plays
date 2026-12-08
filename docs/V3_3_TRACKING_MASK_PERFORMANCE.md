@@ -24,7 +24,7 @@ CI lane runs these tests alongside the existing tracker contracts.
 For **reproducible local benchmarking**, run:
 
 ```sh
-python tools/benchmark_tracking_mask.py
+python -m tools.benchmark_tracking_mask
 ```
 
 This uses a deterministic synthetic 1080p frame with warmups and prints
