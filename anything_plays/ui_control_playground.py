@@ -166,6 +166,10 @@ def show_control_playground(app):
     for text, cmd in (("Step observation", advance), ("Clear target", clear_target),
                       ("Reset", reset)):
         ttk.Button(footer, text=text, command=cmd).pack(side="left", padx=(0,5))
+    def compare_scenarios():
+        from anything_plays.ui_scenario_lab import show_scenario_lab
+        show_scenario_lab(window,model)
+    ttk.Button(footer,text="Scenario lab…",command=compare_scenarios).pack(side="left",padx=(0,5))
     ttk.Button(footer, text="Close", command=close).pack(side="right")
     window.protocol("WM_DELETE_WINDOW", close)
     window.bind("<Escape>", lambda _event: close())
