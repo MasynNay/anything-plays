@@ -15,7 +15,7 @@ import tempfile
 import time
 
 from anything_plays.preview_storage import (
-    is_v32_preview, is_v33_candidate, checked_preview_directory,
+    is_v32_preview, is_v33_candidate, is_v331_candidate, checked_preview_directory,
 )
 
 # Libretro SRAM is normally tiny. Reject corrupt/hostile reported sizes
@@ -38,9 +38,9 @@ def _save_file_signature(info):
 
 def _user_save_directory():
     """Writable user saves; isolated private QA never reads stable progress."""
-    preview = is_v32_preview() or is_v33_candidate()
-    scope = "Preview-3.3" if is_v33_candidate() else "Preview-3.2"
-    linux_scope = "3.3-candidate" if is_v33_candidate() else "3.2-preview"
+    preview = is_v32_preview() or is_v33_candidate() or is_v331_candidate()
+    scope = "Preview-3.3.1" if is_v331_candidate() else "Preview-3.3" if is_v33_candidate() else "Preview-3.2"
+    linux_scope = "3.3.1-candidate" if is_v331_candidate() else "3.3-candidate" if is_v33_candidate() else "3.2-preview"
     if sys.platform == "win32":
         root = os.environ.get("APPDATA")
         base = Path(root) if root else Path.home() / "AppData" / "Roaming"
@@ -76,11 +76,11 @@ def _checked_native_save_path(path):
     directly into a public stable save directory. Leave stable layouts alone.
     """
     path = Path(path)
-    if not (is_v32_preview() or is_v33_candidate()):
+    if not (is_v32_preview() or is_v33_candidate() or is_v331_candidate()):
         return path
-    scope = ("Preview-3.3" if is_v33_candidate() else "Preview-3.2")
+    scope = ("Preview-3.3.1" if is_v331_candidate() else "Preview-3.3" if is_v33_candidate() else "Preview-3.2")
     if sys.platform not in ("win32", "darwin"):
-        scope = "3.3-candidate" if is_v33_candidate() else "3.2-preview"
+        scope = "3.3.1-candidate" if is_v331_candidate() else "3.3-candidate" if is_v33_candidate() else "3.2-preview"
     return checked_preview_directory(path, scope)
 
 
@@ -119,7 +119,7 @@ class SaveRAM:
         # Only the unreleased 3.2 preview starts in its own user data store.
         # This also means Restore NEVER reads an existing stable .sav file.
         self.path = (self.fallback_path
-                     if (is_v32_preview() or is_v33_candidate()) else self.legacy_path)
+                     if (is_v32_preview() or is_v33_candidate() or is_v331_candidate()) else self.legacy_path)
         self.get_data = get_data
         self.get_size = get_size
         # A fixed-size digest prevents unbounded snapshot history and avoids
@@ -145,7 +145,7 @@ class SaveRAM:
         # never replace it by an older legacy file from beside the ROM.
         if pointer and size and self.fallback_path.is_file():
             self.path = self.fallback_path
-        if pointer and size and (is_v32_preview() or is_v33_candidate()):
+        if pointer and size and (is_v32_preview() or is_v33_candidate() or is_v331_candidate()):
             # A preview save may be created/replaced after the SaveRAM
             # constructor ran. Refuse linked destinations before reading.
             _user_save_directory()
@@ -163,7 +163,7 @@ class SaveRAM:
             # Private preview paths also refuse late symlink replacements on
             # platforms with O_NOFOLLOW. Public/stable users may deliberately
             # keep a linked .sav in cloud storage; preserve that contract.
-            private = is_v32_preview() or is_v33_candidate()
+            private = is_v32_preview() or is_v33_candidate() or is_v331_candidate()
             flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0)
                      | getattr(os, "O_NONBLOCK", 0))
             if private:
@@ -253,7 +253,7 @@ class SaveRAM:
                 # The ordinary atomic fallback will handle a write fault.
                 pass
         destination = self.path
-        if (is_v32_preview() or is_v33_candidate()):
+        if (is_v32_preview() or is_v33_candidate() or is_v331_candidate()):
             # Re-validate the preview parent immediately before replacing
             # files. No preview SRAM may follow a redirected stable directory.
             _user_save_directory()

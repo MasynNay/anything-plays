@@ -20,8 +20,15 @@ def is_v33_candidate():
     return current_identity()["channel"] == "v33_candidate"
 
 
+def is_v331_candidate():
+    """True only for the reviewed 3.3.1 private frozen identity."""
+    return current_identity()["channel"] == "v331_candidate"
+
+
 def private_candidate_scope():
     """Private native-core directory segment, or None for stable releases."""
+    if is_v331_candidate():
+        return "3.3.1-candidate"
     if is_v33_candidate():
         return "3.3-candidate"
     if is_v32_preview():
@@ -32,7 +39,8 @@ def private_candidate_scope():
 def preview_system_directory(home=None):
     """A native Libretro system directory never shared with stable versions."""
     base = Path.home() if home is None else Path(home)
-    name = ("anything-plays-33-candidate" if is_v33_candidate()
+    name = ("anything-plays-331-candidate" if is_v331_candidate()
+            else "anything-plays-33-candidate" if is_v33_candidate()
             else "anything-plays-32-preview")
     return checked_preview_directory(
         base / ".config" / name / "libretro-system", name,

@@ -54,6 +54,13 @@ IDENTITIES = {
     # Distinct, limited-core hardware-acceptance candidate. This marker
     # cannot authorize redistribution, overwrite stable installs or imply
     # that GameCube is included in the mGBA-only test bundle.
+    "v331_candidate": {
+        "version": "3.3.1-qa",
+        "channel": "v331_candidate",
+        "title": "Anything Plays 3.3.1 · Private Hardware QA",
+        "settings_namespace": "anything-plays-331-candidate",
+        "public_release_approved": False,
+    },
     "v33_candidate": {
         "version": "3.3.0-qa",
         "channel": "v33_candidate",
