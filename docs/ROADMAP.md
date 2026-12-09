@@ -129,6 +129,10 @@ The development source now includes independent secondary zones and detector tun
 
 **Live tracking inspector:** open an opt-in local read-only panel for the latest processed observation and bounded aggregate counts. It distinguishes detections before the guard, outside-zone detections, candidate actions and confirmation-eligible actions by port. It does not claim actual native delivery or physical latency, and Stop/reset clears old observations. See [live inspector](V3_3_LIVE_TRACKING_INSPECTOR.md).
 
+**Reviewed layout repair:** compare a conflict-free grid, explicitly apply the reviewed geometry using the existing transactional profile import, and undo in-session. Changes to routing while a preview is open invalidate the proposal. See [reviewed repair](V3_3_LAYOUT_REPAIR_APPLY.md).
+
+**Private 3.3.1 candidate evidence contract:** independently validate all four exact-source installer receipts and checksums; this is not a build, installed identity verification, hardware certification, or release approval. See [candidate evidence](V3_3_1_CANDIDATE_EVIDENCE_CONTRACT.md).
+
 ## Future product roadmap — proposals, not release commitments
 
 The product should be recognizable for turning anything that moves into a game controller. Retain the original visual identity, existing supported systems and offline operation. New ideas should have a demonstrable user benefit, bounded implementation, reproducible tests and an opt-in default where appropriate.
@@ -148,6 +152,9 @@ The product should be recognizable for turning anything that moves into a game c
 | 3.5 research | Input recipes and adaptive practice | Combine controller presets, calibration guidance and generated exercises for a particular play style; evaluate actual setup time and deliberate user acceptance. |
 | 3.4 research | Tracking Studio workspace | Unify live inspection, calibration, layout auditing and synthetic scenarios behind an opt-in entry point; preserve existing controls, keep the latest state distinct from saved settings. |
 | 3.5 research | Session health hints | Use bounded aggregate counts and measured software timing to suggest specific calibration or layout checks without silently altering settings or claiming detection accuracy. |
+| 3.5 research | Minimal-motion layout repair | Preserve familiar target positions while resolving collisions; compare reach and moved area against grid reflow. |
+| 3.5 research | Local layout history | Explicit named versions, comparison, restoration and bounded retention; never overwrite later edits silently. |
+| 3.5 research | Accessibility reach envelope | Let users define comfortable movement regions and preview layouts with geometric reach constraints; validate with real users. |
 | Later research | Multi-camera workspace | Investigate independently calibrated cameras and explicit player assignment, timestamp skew and safe loss handling; require measured CPU budgets and real-device QA before promising support. |
 | Later research | Additional console families or browser companion | Only after demand, compatibility, performance, legal packaging and a clear advantage over the desktop app are demonstrated. |
 
