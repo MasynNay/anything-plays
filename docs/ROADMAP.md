@@ -127,6 +127,8 @@ The development source now includes independent secondary zones and detector tun
 
 **Layout inspector:** a read-only geometric audit partitions the normalized frame at every enabled zone boundary, calculates actual first-hit area, explains complete/partial shadowing and per-object reachable actions, and illustrates overlaps and uncovered space. See [layout inspection](V3_3_LAYOUT_INSPECTOR.md). It intentionally does not change custom layouts or diagnose physical accessibility.
 
+**Live tracking inspector:** open an opt-in local read-only panel for the latest processed observation and bounded aggregate counts. It distinguishes detections before the guard, outside-zone detections, candidate actions and confirmation-eligible actions by port. It does not claim actual native delivery or physical latency, and Stop/reset clears old observations. See [live inspector](V3_3_LIVE_TRACKING_INSPECTOR.md).
+
 ## Future product roadmap — proposals, not release commitments
 
 The product should be recognizable for turning anything that moves into a game controller. Retain the original visual identity, existing supported systems and offline operation. New ideas should have a demonstrable user benefit, bounded implementation, reproducible tests and an opt-in default where appropriate.
@@ -144,6 +146,8 @@ The product should be recognizable for turning anything that moves into a game c
 | 3.5 exploration | Multi-object identity experiments | Local opt-in target association and occlusion experiments; measure identity switches and false inputs on synthetic and consenting real samples, default to safe release when uncertain. |
 | Later research | Shareable creator packs and richer stream compositions | Versioned settings-only bundles combining control layouts and creator scenes; no ROMs, device paths, images or credentials; validate import and undo. |
 | 3.5 research | Input recipes and adaptive practice | Combine controller presets, calibration guidance and generated exercises for a particular play style; evaluate actual setup time and deliberate user acceptance. |
+| 3.4 research | Tracking Studio workspace | Unify live inspection, calibration, layout auditing and synthetic scenarios behind an opt-in entry point; preserve existing controls, keep the latest state distinct from saved settings. |
+| 3.5 research | Session health hints | Use bounded aggregate counts and measured software timing to suggest specific calibration or layout checks without silently altering settings or claiming detection accuracy. |
 | Later research | Multi-camera workspace | Investigate independently calibrated cameras and explicit player assignment, timestamp skew and safe loss handling; require measured CPU budgets and real-device QA before promising support. |
 | Later research | Additional console families or browser companion | Only after demand, compatibility, performance, legal packaging and a clear advantage over the desktop app are demonstrated. |
 

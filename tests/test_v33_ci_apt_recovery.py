@@ -47,6 +47,27 @@ class UbuntuPackageMirrorRecoveryTests(unittest.TestCase):
         )
         self.assertEqual(unknown.returncode, 2)
 
+    def test_dependency_install_refuses_non_ci_host(self):
+        env = dict(os.environ,GITHUB_ACTIONS="false",RUNNER_OS="Linux")
+        result = subprocess.run(
+            ["bash",str(HELPER),"--install-source-dependencies","source"],
+            cwd=ROOT,env=env,capture_output=True,text=True,timeout=5)
+        self.assertEqual(result.returncode,2)
+        self.assertIn("restricted",result.stderr.lower())
+
+    def test_source_workflow_uses_same_signed_sources_for_update_and_install(self):
+        flow=(ROOT/".github/workflows/ci.yml").read_text(encoding="utf-8")
+        for group in ("source","native"):
+            self.assertIn("--install-source-dependencies "+group,flow)
+        script=HELPER.read_text(encoding="utf-8")
+        self.assertIn("Dir::Etc::sourcelist=$work/ubuntu.sources",script)
+        self.assertIn("Dir::Etc::sourceparts=$work/empty",script)
+        self.assertIn("Dir::State::lists=$work/lists",script)
+        self.assertIn('apt-get "${options[@]}" update',script)
+        self.assertIn('apt-get "${options[@]}" install',script)
+        self.assertIn("APT::Update::Error-Mode=any",script)
+        self.assertNotIn("--allow-unauthenticated",script)
+
     def test_unreleased_installer_checks_apt_metadata_after_update(self):
         flow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn(
