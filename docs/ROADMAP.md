@@ -164,3 +164,10 @@ Do not treat this list as a promise of a specific version or release date. Prior
 ## Historical engineering log
 
 The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1, RC2, source-wheel and native-library testing, most of which preceded the successful public stable release. That complete snapshot is preserved in [the pre-3.1-stable roadmap archive](development/ROADMAP_PRE_3_1_STABLE_ARCHIVE.md). Current release evidence is in [3.1 acceptance](V3_1_RELEASE_ACCEPTANCE.md) and the [engineering checkpoint](development/CONTINUE_HERE.md). Those records remain available without burying the current product roadmap.
+
+
+### 3.3.1 release assembly milestones (development)
+
+- Guided layout preview, private runtime identity, and full-native receipt preflight are merged; reviewed layout application still needs combined-source verification.
+- Version-specific private shell builders now have a dedicated branch and exact-source four-target workflow. Shell QA artifacts are deliberately named differently from the full-native candidate and do not certify installed GUI or hardware. Do not publish them as 3.3.1.
+- Future: immutable release assembly lineage manifest linking source SHA, shell installer, native core and notice inventory, staged full-native bytes and installed smoke receipts. Present an owner-readable acceptance dashboard with missing gates and safe upgrade/rollback results. Keep hardware observations and legal approval separate from automated checks.
