@@ -25,6 +25,48 @@ if [[ "${1:-}" == "--print-recovery-sources" ]]; then
   exit 0
 fi
 
+# Use an isolated signed source list for dependency installation. Do not
+# edit or disable the runner's other repositories, and do not fall back
+# to geographically slow EC2 mirrors or bypass signature verification.
+if [[ "${1:-}" == "--install-source-dependencies" ]]; then
+  if [[ "${GITHUB_ACTIONS:-}" != "true" || "${RUNNER_OS:-}" != "Linux" ||
+        "$(id -u)" != "0" ]]; then
+    echo "Ubuntu apt recovery is restricted to root on a GitHub Linux runner" >&2
+    exit 2
+  fi
+  source /etc/os-release
+  if [[ "${ID:-}" != "ubuntu" || "${VERSION_CODENAME:-}" != "noble" ||
+        ! -r /usr/share/keyrings/ubuntu-archive-keyring.gpg ]]; then
+    echo "Expected signed Ubuntu 24.04 package source is unavailable" >&2
+    exit 2
+  fi
+  if [[ "$#" != "2" ]]; then
+    echo "Select source or native dependency set" >&2
+    exit 2
+  fi
+  case "$2" in
+    source) packages=(libgl1 libglib2.0-0 libportaudio2 xvfb pulseaudio) ;;
+    native) packages=(libportaudio2 libgl1 libglib2.0-0 pulseaudio) ;;
+    *) echo "Unknown dependency set" >&2; exit 2 ;;
+  esac
+  # A private temporary .sources file is used for BOTH update and install.
+  # Keep list caches separate so stale EC2 metadata cannot re-enter apt.
+  work="$(mktemp -d /tmp/anything-plays-apt.XXXXXXXX)"
+  trap 'rm -rf -- "$work"' EXIT
+  chmod 755 "$work"
+  mkdir -m 755 "$work/lists" "$work/empty"
+  emit_signed_noble_sources > "$work/ubuntu.sources"
+  chmod 644 "$work/ubuntu.sources"
+  options=(-o "Dir::Etc::sourcelist=$work/ubuntu.sources"
+           -o "Dir::Etc::sourceparts=$work/empty"
+           -o "Dir::State::lists=$work/lists"
+           -o Acquire::Retries=2 -o Acquire::https::Timeout=30
+           -o APT::Update::Error-Mode=any)
+  apt-get "${options[@]}" update
+  DEBIAN_FRONTEND=noninteractive apt-get "${options[@]}" install -y --no-install-recommends "${packages[@]}"
+  exit 0
+fi
+
 if [[ "${1:-}" == "--repair-missing-packages" ]]; then
   if [[ "${GITHUB_ACTIONS:-}" != "true" || "${RUNNER_OS:-}" != "Linux" ||
         "$(id -u)" != "0" ]]; then
