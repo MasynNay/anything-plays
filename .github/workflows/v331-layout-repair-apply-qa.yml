@@ -1,0 +1,36 @@
+name: 3.3.1 | Reviewed layout application
+on:
+  pull_request:
+    paths:
+      - 'anything_plays/layout_repair.py'
+      - 'anything_plays/ui_layout_repair.py'
+      - 'anything_plays/ui_profiles.py'
+      - 'tests/test_v331_layout_repair_apply.py'
+      - '.github/workflows/v331-layout-repair-apply-qa.yml'
+permissions:
+  contents: read
+jobs:
+  apply:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x64, runner: ubuntu-24.04}
+          - {target: windows-x64, runner: windows-latest}
+          - {target: macos-arm64, runner: macos-15}
+          - {target: macos-x64, runner: macos-15-intel}
+    name: Reviewed repair | ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - if: runner.os == 'Linux'
+        run: sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" bash tools/ci_use_canonical_ubuntu_mirror.sh --install-source-dependencies source
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a python -m unittest discover -s tests -p 'test_v331_layout_repair*.py' -v
+      - if: runner.os != 'Linux'
+        run: python -m unittest discover -s tests -p 'test_v331_layout_repair*.py' -v

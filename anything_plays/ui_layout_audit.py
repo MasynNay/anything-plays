@@ -5,7 +5,7 @@ from tkinter import ttk
 from anything_plays.layout_audit import audit_layout
 
 
-def show_layout_audit(parent,model):
+def show_layout_audit(parent,model,*,app=None):
     existing=getattr(parent,"_layout_audit",None)
     if existing is not None and existing.winfo_exists():
         existing.lift()
@@ -105,7 +105,7 @@ def show_layout_audit(parent,model):
     actions.pack(fill="x")
     def preview_repair():
         from anything_plays.ui_layout_repair import show_layout_repair
-        show_layout_repair(win,model,choice.get())
+        show_layout_repair(win,model,choice.get(),app=app)
     ttk.Button(actions,text="Preview conflict repair…",command=preview_repair).pack(side="left")
     ttk.Button(actions,text="Close",command=win.destroy).pack(side="right")
     win.bind("<Escape>",lambda _e:win.destroy())

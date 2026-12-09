@@ -174,7 +174,7 @@ def show_control_playground(app):
     ttk.Button(labs,text="Scenario lab…",command=compare_scenarios).pack(side="left",padx=(0,5))
     def inspect_layout():
         from anything_plays.ui_layout_audit import show_layout_audit
-        show_layout_audit(window,model)
+        show_layout_audit(window,model,app=app)
     ttk.Button(labs,text="Layout inspector…",command=inspect_layout).pack(side="left",padx=(0,5))
     ttk.Button(footer, text="Close", command=close).pack(side="right")
     window.protocol("WM_DELETE_WINDOW", close)
