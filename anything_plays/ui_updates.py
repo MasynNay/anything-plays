@@ -48,12 +48,13 @@ class UpdatesMixin:
         if self._closing:
             return
         from anything_plays.build_identity import current_identity
-        if current_identity()["channel"] == "v32_preview":
+        if current_identity()["channel"] in ("v32_preview", "v331_candidate"):
             # Hermetic QA should not phone home or change its core provenance
             # merely because a disposable preview was launched. The manual
             # update button stays available as an explicit user action.
             self._emulator_update_status.set(
-                "3.2 preview · Automatic emulator update checks are paused"
+                ("3.2 preview" if current_identity()["channel"] == "v32_preview"
+                 else "3.3.1 private QA") + " · Automatic emulator update checks are paused"
             )
             return
         try:

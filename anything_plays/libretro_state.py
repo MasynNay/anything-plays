@@ -23,7 +23,7 @@ import time
 from anything_plays.libretro_save import (
     _checked_native_save_path, _fallback_path, _user_save_directory,
 )
-from anything_plays.preview_storage import is_v32_preview, is_v33_candidate
+from anything_plays.preview_storage import is_v32_preview, is_v33_candidate, is_v331_candidate
 
 MAGIC = b"AP30ST\0\1"
 MAX_STATE_BYTES = 64 * 1024 * 1024
@@ -119,7 +119,7 @@ class LibretroRecoveryState:
         _checked_native_save_path(self.path)
         if not self.path.is_file():
             return False
-        private = is_v32_preview() or is_v33_candidate()
+        private = is_v32_preview() or is_v33_candidate() or is_v331_candidate()
         flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0)
                  | getattr(os, "O_NOFOLLOW", 0)
                  | getattr(os, "O_NONBLOCK", 0))
@@ -178,7 +178,7 @@ class LibretroRecoveryState:
         digest = hashlib.sha256(payload).hexdigest()
         # A private QA checkpoint must never refer to another install,
         # including when its native payload is unchanged and would be skipped.
-        private = is_v32_preview() or is_v33_candidate()
+        private = is_v32_preview() or is_v33_candidate() or is_v331_candidate()
         if private:
             _checked_native_save_path(self.path)
             if self.path.is_symlink():
