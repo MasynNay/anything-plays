@@ -89,6 +89,19 @@ class PrivateIdentityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     preview_storage.preview_system_directory(home)
 
+    def test_ordinary_native_system_directory_is_private(self):
+        from anything_plays.gba_emulator import CoreSession
+        with TemporaryDirectory() as tmp:
+            home=Path(tmp)
+            session=CoreSession.__new__(CoreSession)
+            session.system="gba"
+            with patch("pathlib.Path.home",return_value=home), patch.object(
+                    preview_storage,"current_identity",return_value=make_identity(CHANNEL)):
+                folder=Path(os.fsdecode(session._make_system_directory().value))
+                self.assertEqual(folder,home/".config/anything-plays-331-candidate/libretro-system")
+                self.assertTrue(folder.is_dir())
+                self.assertFalse((home/".config/anything-plays").exists())
+
     def test_auto_update_is_paused(self):
         from anything_plays.ui_updates import UpdatesMixin
         app=Mock()
