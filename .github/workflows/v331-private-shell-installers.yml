@@ -1,0 +1,78 @@
+name: 3.3.1 | Private mGBA shell installers
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packaging/**'
+      - 'tools/v331_shell_verify.py'
+      - 'tests/test_v331_shell_verify.py'
+      - '.github/workflows/v331-private-shell-installers.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v331-shell-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  shell:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/v331-private-shell-installers'
+    name: Private shell | ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x64, runner: ubuntu-24.04, installer: 'release/anything-plays-331-candidate_3.3.1~shellqa1_amd64.deb', bundle: 'dist/AnythingPlays'}
+          - {target: windows-x64, runner: windows-latest, installer: 'release/AnythingPlaysSetup-3.3.1-shellqa1.exe', bundle: 'dist/AnythingPlays'}
+          - {target: macos-arm64, runner: macos-15, installer: 'release/AnythingPlays-3.3.1-shellqa1-macos-arm64.dmg', bundle: 'dist/AnythingPlays331Candidate.app'}
+          - {target: macos-x64, runner: macos-15-intel, installer: 'release/AnythingPlays-3.3.1-shellqa1-macos-x64.dmg', bundle: 'dist/AnythingPlays331Candidate.app'}
+    env:
+      AP_V331_CANDIDATE: "1"
+      AP_V30_MINIMAL_CORE_BUILD: "1"
+      AP_RELEASE_BUILD: "0"
+      AP_V30_APPROVED_RELEASE: "0"
+      QA_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$QA_SHA"
+          python -m tools.v331_shell_verify --check-flags
+          python -m unittest discover -s tests -p 'test_v331_shell_verify.py' -v
+      - if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" bash tools/ci_use_canonical_ubuntu_mirror.sh --install-source-dependencies source
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends python3-tk dpkg-dev libegl1 xauth
+          bash packaging/build_linux_deb.sh
+          test "$(dpkg-deb -f '${{ matrix.installer }}' Package)" = anything-plays-331-candidate
+          test "$(dpkg-deb -f '${{ matrix.installer }}' Version)" = '3.3.1~shellqa1'
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
+      - if: runner.os == 'Windows'
+        shell: cmd
+        run: call packaging\build_windows.bat
+      - if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          bash packaging/build_macos_dmg.sh
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' '${{ matrix.bundle }}/Contents/Info.plist')" = com.anythingplays.privateqa331
+      - shell: bash
+        run: python -m tools.v331_shell_verify --target "${{ matrix.target }}" --bundle "${{ matrix.bundle }}" --installer "${{ matrix.installer }}" --source-sha "$QA_SHA" --output release/SHELL-QA-RECEIPT.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-MGBA-SHELL-UNRELEASED-${{ matrix.target }}
+          path: |
+            ${{ matrix.installer }}
+            release/SHELL-QA-RECEIPT.json
+          if-no-files-found: error
+          retention-days: 7

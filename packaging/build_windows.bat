@@ -1,6 +1,10 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0.."
+if "%AP_V331_CANDIDATE%"=="1" (
+  python -m tools.v331_shell_verify --check-flags
+  if errorlevel 1 exit /b 1
+)
 set "VERSION=3.0.0-alpha.1"
 REM Stable 3.0 production is a separate fail-closed release mode.
 REM Never publish the preview identity with a stable filename.
@@ -134,6 +138,24 @@ if "%AP_V32_PREVIEW_BUILD%"=="1" (
 )
 REM An independent 3.3 owner-QA candidate: mGBA only and its own Inno AppId.
 REM Never share installed stable 3.2 files or save/settings directories.
+if "%AP_V331_CANDIDATE%"=="1" (
+  if "%AP_V31_PREVIEW%"=="1" exit /b 1
+  if "%AP_V31_RC%"=="1" exit /b 1
+  if "%AP_V31_RC2%"=="1" exit /b 1
+  if "%AP_V31_FINAL_CANDIDATE%"=="1" exit /b 1
+  if "%AP_V311_CANDIDATE%"=="1" exit /b 1
+  if "%AP_V311_STABLE_CANDIDATE%"=="1" exit /b 1
+  if "%AP_V32_PREVIEW_BUILD%"=="1" exit /b 1
+  if "%AP_V32_STABLE_CANDIDATE%"=="1" exit /b 1
+  if "%AP_RELEASE_BUILD%"=="1" exit /b 1
+  if "%AP_V30_APPROVED_RELEASE%"=="1" exit /b 1
+  if "%AP_V30_STABLE_CANDIDATE%"=="1" exit /b 1
+  if "%AP_V30_TEST_CORES%"=="1" exit /b 1
+  if "%AP_V30_GPL_TRIAL%"=="1" exit /b 1
+  if "%AP_V30_TIA_TRIAL%"=="1" exit /b 1
+  if not "%AP_V30_MINIMAL_CORE_BUILD%"=="1" exit /b 1
+  set "VERSION=3.3.1-shellqa1"
+)
 if "%AP_V33_CANDIDATE%"=="1" (
   if "%AP_V31_PREVIEW%"=="1" exit /b 1
   if "%AP_V31_RC%"=="1" exit /b 1
@@ -221,6 +243,7 @@ if "%AP_V32_PREVIEW_BUILD%"=="1" set "V31_IDENTITY_ARG=--add-data build\v31_buil
 if "%AP_V32_STABLE_CANDIDATE%"=="1" set "V31_IDENTITY_ARG=--add-data build\v31_build_identity.json;assets"
 if "%AP_V33_CANDIDATE%"=="1" set "V31_IDENTITY_ARG=--add-data build\v31_build_identity.json;assets"
 if "%AP_V33_STABLE_CANDIDATE%"=="1" set "V31_IDENTITY_ARG=--add-data build\v31_build_identity.json;assets"
+if "%AP_V331_CANDIDATE%"=="1" set "V31_IDENTITY_ARG=--add-data build\v31_build_identity.json;assets"
 if defined V31_IDENTITY_ARG (
   .build-venv\Scripts\python.exe -m tools.write_v31_identity build\v31_build_identity.json
   if errorlevel 1 exit /b 1
@@ -391,7 +414,9 @@ if not defined ISCC (
   echo App folder: dist\AnythingPlays
   exit /b 2
 )
-if "%AP_V33_STABLE_CANDIDATE%"=="1" (
+if "%AP_V331_CANDIDATE%"=="1" (
+  "%ISCC%" /DV331CandidateBuild=1 /DAppVersion=%VERSION% packaging\installer.iss
+) else if "%AP_V33_STABLE_CANDIDATE%"=="1" (
   "%ISCC%" /DV33StableQABuild=1 /DAppVersion=%VERSION% packaging\installer.iss
 ) else if "%AP_V33_CANDIDATE%"=="1" (
   "%ISCC%" /DV33CandidateBuild=1 /DAppVersion=%VERSION% packaging\installer.iss

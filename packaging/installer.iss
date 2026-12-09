@@ -1,5 +1,7 @@
 #if defined(V33StableQABuild) || defined(V33StableFinalBuild)
   #define AppName "Anything Plays 3.3"
+#elif defined(V331CandidateBuild)
+  #define AppName "Anything Plays 3.3.1 Private QA"
 #elif defined(V33CandidateBuild)
   #define AppName "Anything Plays 3.3 Private QA"
 #elif defined(V32UpgradeQABuild)
@@ -27,6 +29,8 @@
 [Setup]
 #if defined(V33StableQABuild) || defined(V33StableFinalBuild)
 AppId={{753B9C90-2D6A-43E4-90E4-49393B3AE025}
+#elif defined(V331CandidateBuild)
+AppId={{B07FB0C3-6EF1-4B32-84B8-B69F0539F331}
 #elif defined(V33CandidateBuild)
 AppId={{4B38792D-4E9F-42A7-A14F-9B46D04B3303}
 #elif defined(V32UpgradeQABuild)
@@ -54,6 +58,9 @@ AppPublisher=Anything Plays
 #if defined(V33StableQABuild) || defined(V33StableFinalBuild)
 DefaultDirName={autopf}\Anything Plays 3.1
 DefaultGroupName=Anything Plays 3.1
+#elif defined(V331CandidateBuild)
+DefaultDirName={autopf}\Anything Plays 3.3.1 Private QA
+DefaultGroupName=Anything Plays 3.3.1 Private QA
 #elif defined(V33CandidateBuild)
 DefaultDirName={autopf}\Anything Plays 3.3 Private QA
 DefaultGroupName=Anything Plays 3.3 Private QA
@@ -109,6 +116,9 @@ Source: "..\dist\AnythingPlays\*"; DestDir: "{app}"; Flags: ignoreversion recurs
 #if defined(V33StableQABuild) || defined(V33StableFinalBuild)
 Name: "{group}\Anything Plays 3.3"; Filename: "{app}\AnythingPlays.exe"
 Name: "{autodesktop}\Anything Plays 3.3"; Filename: "{app}\AnythingPlays.exe"; Tasks: desktopicon
+#elif defined(V331CandidateBuild)
+Name: "{group}\Anything Plays 3.3.1 Private QA"; Filename: "{app}\AnythingPlays.exe"
+Name: "{autodesktop}\Anything Plays 3.3.1 Private QA"; Filename: "{app}\AnythingPlays.exe"; Tasks: desktopicon
 #elif defined(V33CandidateBuild)
 Name: "{group}\Anything Plays 3.3 Private QA"; Filename: "{app}\AnythingPlays.exe"
 Name: "{autodesktop}\Anything Plays 3.3 Private QA"; Filename: "{app}\AnythingPlays.exe"; Tasks: desktopicon
