@@ -116,6 +116,7 @@ def assemble(arch, stable, preview, receipt, revision, output):
                 raise ValueError("Copied Mac source-built core bytes changed")
             if not (target_notices/"python-distribution-notices").is_dir():
                 raise ValueError("Current 3.3 Python/SDL runtime notices are missing")
+            verify_notices(original_notices,target_notices)
             verify_identity(app)
         # Re-sign the changed app's resource seal. This is ad-hoc only;
         # neither a Developer ID signature nor notarization is claimed.
@@ -128,7 +129,7 @@ def assemble(arch, stable, preview, receipt, revision, output):
             raise ValueError("Signing changed source-reviewed Mac emulator bytes")
         output.mkdir(parents=True, exist_ok=False)
         full = output/full_name
-        create_disk_image(app, full, volume_name="Anything Plays 3.3 Full Private QA")
+        create_disk_image(app, full, volume_name="Anything Plays 3.3.1 Full Private QA")
         with mount(full, root/"installed"):
             mounted = root/"installed/AnythingPlays331Candidate.app"
             if not mounted.is_dir():
@@ -183,7 +184,7 @@ def main():
     p.add_argument("--source-sha", required=True)
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
-    report = assemble(args.arch, args.stable, args.preview, args.checksums,
+    report = assemble(args.arch, args.stable, args.preview,
                       args.source_receipt, args.source_sha, args.output)
     print(json.dumps(report, indent=2, sort_keys=True))
 

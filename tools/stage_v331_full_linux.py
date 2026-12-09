@@ -79,7 +79,7 @@ def assemble(stable, candidate, receipt, source_sha, output):
             "Version: 3.3.1~shellqa1\n", "Version: 3.3.1~qa1\n",
         ).replace(
             "Private 3.3.1 shell QA; mGBA only (GB/GBC/GBA); not a public release.",
-            "3.3 full-native owner QA; not a public release.",
+            "3.3.1 full-native owner QA; not a public release.",
         )
         control.write_text(metadata, encoding="utf-8")
         output.mkdir(parents=True, exist_ok=False)

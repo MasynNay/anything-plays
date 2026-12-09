@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from anything_plays.build_identity import make_identity
-from tools.v331_full_inputs import BASELINES,input_gate,write_candidate_receipt
+from tools.v331_full_inputs import BASELINES,input_gate,write_candidate_receipt,verify_notices
 from tools.v331_shell_verify import SHELL_TARGETS
 from tools.v331_candidate_set import TARGETS,verify_set
 
@@ -36,6 +36,22 @@ class FullInputTests(unittest.TestCase):
                 baseline.write_bytes(b"x"*1048576)
                 with self.assertRaisesRegex(ValueError,"pinned"):
                     input_gate(target,baseline,shell,receipt,"a"*40)
+    def test_original_notices_preserved_and_runtime_inventory_not_overwritten(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            old=root/"original"
+            new=root/"current"
+            old.mkdir()
+            new.mkdir()
+            (old/"CORE-LICENSE.txt").write_text("original")
+            (new/"CORE-LICENSE.txt").write_text("original")
+            (old/"PYTHON_DISTRIBUTIONS.json").write_text("old")
+            (new/"PYTHON_DISTRIBUTIONS.json").write_text("new")
+            self.assertEqual(verify_notices(old,new),1)
+            (new/"CORE-LICENSE.txt").write_text("modified")
+            with self.assertRaises(ValueError):
+                verify_notices(old,new)
+
     def test_four_target_receipts_match_existing_preflight(self):
         with TemporaryDirectory() as tmp:
             root=Path(tmp)
