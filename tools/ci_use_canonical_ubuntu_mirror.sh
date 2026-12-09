@@ -41,12 +41,13 @@ if [[ "${1:-}" == "--install-source-dependencies" ]]; then
     exit 2
   fi
   if [[ "$#" != "2" ]]; then
-    echo "Select source or native dependency set" >&2
+    echo "Select source, native or packaging dependency set" >&2
     exit 2
   fi
   case "$2" in
     source) packages=(libgl1 libglib2.0-0 libportaudio2 xvfb pulseaudio) ;;
     native) packages=(libportaudio2 libgl1 libglib2.0-0 pulseaudio) ;;
+    packaging) packages=(python3-tk python3-venv dpkg-dev libgl1 libegl1 libglib2.0-0 libportaudio2 xvfb xauth pulseaudio) ;;
     *) echo "Unknown dependency set" >&2; exit 2 ;;
   esac
   # A private temporary .sources file is used for BOTH update and install.

@@ -48,8 +48,7 @@ jobs:
       - if: runner.os == 'Linux'
         shell: bash
         run: |
-          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" bash tools/ci_use_canonical_ubuntu_mirror.sh --install-source-dependencies source
-          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends python3-tk dpkg-dev libegl1 xauth
+          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" bash tools/ci_use_canonical_ubuntu_mirror.sh --install-source-dependencies packaging
           bash packaging/build_linux_deb.sh
           test "$(dpkg-deb -f '${{ matrix.installer }}' Package)" = anything-plays-331-candidate
           test "$(dpkg-deb -f '${{ matrix.installer }}' Version)" = '3.3.1~shellqa1'
