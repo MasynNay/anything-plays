@@ -264,6 +264,11 @@ def build_tracking_panel(app, right):
         behavior, text="Control playground…", command=open_playground,
         style="Compact.TButton",
     ).pack(fill="x", pady=(0, 8))
+    def open_live_inspector():
+        from anything_plays.ui_live_tracking_inspector import show_live_tracking_inspector
+        show_live_tracking_inspector(app)
+    ttk.Button(behavior,text="Live tracking inspector…",command=open_live_inspector,
+               style="Compact.TButton").pack(fill="x",pady=(0,8))
     mode_row = ttk.Frame(behavior)
     mode_row.pack(fill="x")
     ttk.Label(

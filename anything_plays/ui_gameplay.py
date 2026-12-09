@@ -13,6 +13,7 @@ from anything_plays.systems import SYSTEMS
 from anything_plays.shortcuts import button_for_key
 from anything_plays.cameras import usable_bgr_frame
 from anything_plays.launch_error_messages import safe_worker_failure
+from anything_plays.live_tracking_inspector import clear_tracking_inspector
 
 
 _SAFE_GUI_ERROR_CLASSES = frozenset((
@@ -328,6 +329,7 @@ class GameplayMixin:
         self._pending_object_controls = False
         self.armed = False
         self._press_confirmation = None
+        clear_tracking_inspector(self)
         try:
             self.emu.disarm()
         except Exception:

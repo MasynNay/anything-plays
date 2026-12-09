@@ -15,6 +15,7 @@ from anything_plays.cameras import discover
 from anything_plays.system_profiles import DISABLED_MAPPING
 from anything_plays.tracking import locate_target, locate_targets, zone_at, suppress_cross_color_overlap
 from anything_plays.libretro_input import TWO_PLAYER_SYSTEMS
+from anything_plays.live_tracking_inspector import TrackingInspector, clear_tracking_inspector
 
 
 # At 80 ms per Tk poll, allow about 30 seconds for slow OS permission
@@ -434,6 +435,7 @@ class CameraMixin:
 
     def stop_camera(self, *, keep_reconnect=False):
         """Release camera, stale frames, and pending reconnect when requested."""
+        clear_tracking_inspector(self)
         camera_changed = getattr(self, "calibration_camera_changed", None)
         if callable(camera_changed):
             try:
@@ -671,6 +673,16 @@ class CameraMixin:
             and self.armed and self.external_input is None
             and self.camera_input_mode.get() != "Pulse (classic)"
         )
+        inspector = getattr(self, "_tracking_inspector", None)
+        inspect = type(inspector) is TrackingInspector
+        if inspect:
+            inspect_epoch = inspector.epoch
+            inspect_cap = getattr(self, "cap", None)
+            inspect_emu = self.emu
+            inspect_armed = self.armed
+            inspect_system = self.system_key.get()
+            inspect_source_frame = self.frame
+            outside = 0
         frame = self.frame.copy()
         h, w = frame.shape[:2]
         tol = max(1, min(90, int(self.tolerance.get())))
@@ -690,6 +702,8 @@ class CameraMixin:
                 tol2, area2, max_targets=limit2, hsv=hsv,
             ) if self.color2_enabled.get() else []
         )
+        if inspect:
+            detected_counts = (len(primary), len(secondary))
         suppressed = 0
         if self.cfg.get("cross_color_guard") is True and primary and secondary:
             primary, secondary, suppressed = suppress_cross_color_overlap(primary, secondary)
@@ -728,6 +742,8 @@ class CameraMixin:
                     self.shuffle_enabled.get() and not separate,
                 )
                 if zone is None:
+                    if inspect:
+                        outside += 1
                     continue
                 active_zones.add(("secondary", zone) if separate else zone)
                 if zone == 'Shuffle':
@@ -737,6 +753,8 @@ class CameraMixin:
                     if button != DISABLED_MAPPING:
                         buttons[port].add(button)
 
+        if inspect:
+            inspector_candidates = tuple(tuple(sorted(buttons[i])) for i in (0,1))
         shuffled = False
         if not shuffle_seen:
             self._shuffle_latched = False
@@ -863,6 +881,37 @@ class CameraMixin:
                 # A label read/write cannot disarm an otherwise healthy
                 # camera-to-native input session or leak private error text.
                 pass
+
+        # Optional explanation must never interfere with input delivery.
+        # Publish only after the original frame's dispatch, with native and
+        # UI generation fences. No drawing, clock reads, pixels or disk I/O.
+        if inspect:
+            try:
+                if (getattr(self, "_tracking_inspector", None) is inspector
+                        and inspector.epoch == inspect_epoch
+                        and getattr(self, "cap", None) is inspect_cap
+                        and self.frame is inspect_source_frame
+                        and self.emu is inspect_emu and self.armed == inspect_armed
+                        and self.system_key.get() == inspect_system
+                        and (frame_generation is None
+                             or inputs.camera_generation() == frame_generation)):
+                    inspector.record(
+                        inspect_epoch, system=inspect_system,
+                        source="camera" if inspect_cap is not None else "preview",
+                        armed=bool(self.armed), primary=detected_counts[0],
+                        secondary=detected_counts[1], suppressed=suppressed,
+                        outside=outside, candidates=inspector_candidates,
+                        eligible=tuple(tuple(sorted(buttons[i])) for i in (0,1)),
+                        confirmation=frames, shuffle=shuffle_seen,
+                        secondary_blocked=bool(self.color2_enabled.get()
+                            and second_player_requested and
+                            (not second_player_allowed or self.external_input is not None)),
+                        pulse=bool(self.external_input is not None
+                            or self.camera_input_mode.get() == "Pulse (classic)"),
+                    )
+            except Exception:
+                # A diagnostic-only fault must never affect control/preview.
+                clear_tracking_inspector(self)
 
         # Gameplay input has ALREADY been dispatched. Cosmetic overlays,
         # calibration, the OBS mirror and primary Tk preview are optional;
