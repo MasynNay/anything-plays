@@ -183,3 +183,5 @@ The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1,
 
 - Private full-native installed acceptance completed on all four targets (#337). Linux stable upgrade/extraction rollback now has a separate guarded exact-head rehearsal branch: preserve settings, console mappings and newest synthetic SRAM across old/new/old frozen startup. Native package-manager behavior, Windows/macOS upgrade/rollback and real hardware remain separate gates.
 - Future: a local Upgrade Safety Center with explicit before-upgrade snapshot, compatibility preview and restore choice; never silently restore an older save over newer progress. Include a path-free report of which data categories were verified.
+
+- Console compatibility matrix (development): local 18-profile embedded route discovery from Check my setup, bounded background scan, path-free report and explicit distinction from native linkage or gameplay. Future extension: per-console owner observations, and opt-in independent ABI evidence without conflating it with physical tests.
