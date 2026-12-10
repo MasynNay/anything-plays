@@ -1,0 +1,143 @@
+name: 3.3.1 | Private full-native candidate assembly
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packaging/**'
+      - 'tools/v331_shell_verify.py'
+      - 'tests/test_v331_shell_verify.py'
+      - 'tools/v331_full_inputs.py'
+      - 'tools/stage_v331_full_*.py'
+      - 'tests/test_v331_full_inputs.py'
+      - '.github/workflows/v331-full-native-assembly.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v331-full-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  shell:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/v331-full-native-assembly'
+    name: Full native QA | ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-x64, runner: ubuntu-24.04, installer: 'release/anything-plays-331-candidate_3.3.1~shellqa1_amd64.deb', bundle: 'dist/AnythingPlays'}
+          - {target: windows-x64, runner: windows-latest, installer: 'release/AnythingPlaysSetup-3.3.1-shellqa1.exe', bundle: 'dist/AnythingPlays'}
+          - {target: macos-arm64, runner: macos-15, installer: 'release/AnythingPlays-3.3.1-shellqa1-macos-arm64.dmg', bundle: 'dist/AnythingPlays331Candidate.app'}
+          - {target: macos-x64, runner: macos-15-intel, installer: 'release/AnythingPlays-3.3.1-shellqa1-macos-x64.dmg', bundle: 'dist/AnythingPlays331Candidate.app'}
+    env:
+      AP_V331_CANDIDATE: "1"
+      AP_V30_MINIMAL_CORE_BUILD: "1"
+      AP_RELEASE_BUILD: "0"
+      AP_V30_APPROVED_RELEASE: "0"
+      QA_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$QA_SHA"
+          python -m tools.v331_shell_verify --check-flags
+          python -m unittest discover -s tests -p 'test_v331_shell_verify.py' -v
+      - if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" bash tools/ci_use_canonical_ubuntu_mirror.sh --install-source-dependencies packaging
+          bash packaging/build_linux_deb.sh
+          test "$(dpkg-deb -f '${{ matrix.installer }}' Package)" = anything-plays-331-candidate
+          test "$(dpkg-deb -f '${{ matrix.installer }}' Version)" = '3.3.1~shellqa1'
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
+      - if: runner.os == 'Windows'
+        shell: cmd
+        run: call packaging\build_windows.bat
+      - if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          bash packaging/build_macos_dmg.sh
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' '${{ matrix.bundle }}/Contents/Info.plist')" = com.anythingplays.privateqa331
+      - shell: bash
+        run: python -m tools.v331_shell_verify --target "${{ matrix.target }}" --bundle "${{ matrix.bundle }}" --installer "${{ matrix.installer }}" --source-sha "$QA_SHA" --output release/SHELL-QA-RECEIPT.json
+      - name: Download exact pinned published 3.3.0 native baseline
+        shell: bash
+        run: |
+          mkdir -p baseline
+          name="$(python -c 'import sys; from tools.v331_full_inputs import BASELINES; print(BASELINES[sys.argv[1]][0])' '${{ matrix.target }}')"
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 300 --output "baseline/$name" "https://github.com/MasynNay/anything-plays/releases/download/v3.3.0/$name"
+          python -c 'import sys; from pathlib import Path; from tools.v331_full_inputs import BASELINES,sha256; n,h=BASELINES[sys.argv[1]]; assert sha256(Path("baseline")/n)==h' '${{ matrix.target }}'
+          python -m unittest discover -s tests -p 'test_v331_full_inputs.py' -v
+      - name: Assemble and validate full-native candidate
+        shell: bash
+        run: |
+          target='${{ matrix.target }}'
+          name="$(python -c 'import sys; from tools.v331_full_inputs import BASELINES; print(BASELINES[sys.argv[1]][0])' "$target")"
+          case "$target" in
+            linux-x64) python -m tools.stage_v331_full_linux --stable "baseline/$name" --candidate '${{ matrix.installer }}' --source-receipt release/SHELL-QA-RECEIPT.json --source-sha "$QA_SHA" --output "full/$target" ;;
+            windows-x64) python -m tools.stage_v331_full_windows --stable "baseline/$name" --preview '${{ matrix.installer }}' --source-receipt release/SHELL-QA-RECEIPT.json --source-sha "$QA_SHA" --output "full/$target" ;;
+            macos-*) python -m tools.stage_v331_full_macos --arch "${target#macos-}" --stable "baseline/$name" --preview '${{ matrix.installer }}' --source-receipt release/SHELL-QA-RECEIPT.json --source-sha "$QA_SHA" --output "full/$target" ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p "evidence/$target"
+          name="$(python -c 'import sys; from tools.v331_candidate_set import TARGETS; print(TARGETS[sys.argv[1]])' "$target")"
+          cp "full/$target/$name" "full/$target/candidate-receipt.json" "evidence/$target/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-FULL-NATIVE-UNRELEASED-${{ matrix.target }}
+          path: evidence/${{ matrix.target }}
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-ASSEMBLY-EVIDENCE-${{ matrix.target }}
+          path: |
+            full/${{ matrix.target }}/ASSEMBLY-LINEAGE.json
+            full/${{ matrix.target }}/native-link-receipt.json
+          if-no-files-found: error
+          retention-days: 14
+  verify-set:
+    needs: shell
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-FULL-NATIVE-UNRELEASED-linux-x64
+          path: candidate-set/linux-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-FULL-NATIVE-UNRELEASED-windows-x64
+          path: candidate-set/windows-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-FULL-NATIVE-UNRELEASED-macos-arm64
+          path: candidate-set/macos-arm64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-FULL-NATIVE-UNRELEASED-macos-x64
+          path: candidate-set/macos-x64
+      - run: python -m tools.v331_candidate_set --root candidate-set --source-sha "${{ github.event.pull_request.head.sha }}" > CANDIDATE-SET.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-CANDIDATE-SET-PREFLIGHT
+          path: CANDIDATE-SET.json
+          if-no-files-found: error
+          retention-days: 14
