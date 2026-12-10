@@ -1,0 +1,62 @@
+name: 3.3.1 | Linux stable upgrade and rollback rehearsal
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'anything_plays/build_identity.py'
+      - 'anything_plays/frozen_gui_smoke.py'
+      - 'anything_plays/v331_upgrade_smoke.py'
+      - 'tools/write_v31_identity.py'
+      - 'tools/v331_linux_upgrade_rehearsal.py'
+      - 'tests/test_v331_linux_upgrade_rehearsal.py'
+      - 'packaging/**'
+      - '.github/workflows/v331-linux-upgrade-rehearsal.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v331-linux-upgrade-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  rehearsal:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/v331-linux-upgrade-rehearsal'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      AP_V331_STABLE_CANDIDATE: "1"
+      AP_V331_UPGRADE_QA: "1"
+      AP_V30_MINIMAL_CORE_BUILD: "1"
+      AP_RELEASE_BUILD: "0"
+      AP_V30_APPROVED_RELEASE: "0"
+      QA_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Prepare signed Linux dependencies
+        run: sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" bash tools/ci_use_canonical_ubuntu_mirror.sh --install-source-dependencies packaging
+      - name: Exact source and synthetic regression tests
+        run: |
+          test "$(git rev-parse HEAD)" = "$QA_SHA"
+          python -m unittest discover -s tests -p 'test_v331_linux_upgrade_rehearsal.py' -v
+      - name: Build genuine stable-identity source shell (not public)
+        run: bash packaging/build_linux_deb.sh
+      - name: Fetch pinned public 3.3.0 baseline
+        run: |
+          mkdir baseline
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 300 --output baseline/anything-plays-31_3.3.0_amd64.deb https://github.com/MasynNay/anything-plays/releases/download/v3.3.0/anything-plays-31_3.3.0_amd64.deb
+      - name: Repack full native application and rehearse old-new-old
+        run: |
+          python -m tools.v331_linux_upgrade_rehearsal --baseline baseline/anything-plays-31_3.3.0_amd64.deb --shell release/anything-plays-31_3.3.1~upgradeshell1_amd64.deb --source-sha "$QA_SHA" --output upgrade-qa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-LINUX-STABLE-EXTRACTION-REHEARSAL-NOT-RELEASE
+          path: |
+            upgrade-qa/anything-plays-31_3.3.1~upgradeqa1_amd64.deb
+            upgrade-qa/UPGRADE-REHEARSAL-RECEIPT.json
+            upgrade-qa/native-link-receipt.json
+          if-no-files-found: error
+          retention-days: 14
