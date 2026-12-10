@@ -1,7 +1,7 @@
 name: 3.3.1 | Private full-native candidate assembly
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/v331-full-native-assembly]
     paths:
       - 'packaging/**'
       - 'tools/v331_shell_verify.py'
@@ -9,6 +9,12 @@ on:
       - 'tools/v331_full_inputs.py'
       - 'tools/stage_v331_full_*.py'
       - 'tests/test_v331_full_inputs.py'
+      - 'anything_plays/frozen_gui_smoke.py'
+      - 'anything_plays/v331_installed_smoke.py'
+      - 'tools/run_v331_installed_smoke.py'
+      - 'tests/test_v331_installed_smoke.py'
+      - 'tools/v331_installed_set.py'
+      - 'tests/test_v331_installed_set.py'
       - '.github/workflows/v331-full-native-assembly.yml'
 permissions:
   contents: read
@@ -17,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   shell:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/v331-full-native-assembly'
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feature/v331-full-native-assembly' || github.event.pull_request.head.ref == 'feature/v331-installed-acceptance')
     name: Full native QA | ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
@@ -92,6 +98,19 @@ jobs:
           mkdir -p "evidence/$target"
           name="$(python -c 'import sys; from tools.v331_candidate_set import TARGETS; print(TARGETS[sys.argv[1]])' "$target")"
           cp "full/$target/$name" "full/$target/candidate-receipt.json" "evidence/$target/"
+      - name: Run actual full-native installed GUI and private SRAM acceptance
+        shell: bash
+        run: |
+          python -m unittest discover -s tests -p 'test_v331_installed_smoke.py' -v
+          target='${{ matrix.target }}'
+          name="$(python -c 'import sys; from tools.v331_candidate_set import TARGETS; print(TARGETS[sys.argv[1]])' "$target")"
+          python -m tools.run_v331_installed_smoke --target "$target" --installer "full/$target/$name" --receipt "full/$target/candidate-receipt.json" --source-sha "$QA_SHA" --output "installed-qa/$target"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-QA-${{ matrix.target }}
+          path: installed-qa/${{ matrix.target }}/INSTALLED-QA-RECEIPT.json
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: 3.3.1-FULL-NATIVE-UNRELEASED-${{ matrix.target }}
@@ -134,7 +153,31 @@ jobs:
         with:
           name: 3.3.1-FULL-NATIVE-UNRELEASED-macos-x64
           path: candidate-set/macos-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-QA-linux-x64
+          path: installed-set/linux-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-QA-windows-x64
+          path: installed-set/windows-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-QA-macos-arm64
+          path: installed-set/macos-arm64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-QA-macos-x64
+          path: installed-set/macos-x64
       - run: python -m tools.v331_candidate_set --root candidate-set --source-sha "${{ github.event.pull_request.head.sha }}" > CANDIDATE-SET.json
+      - run: python -m unittest discover -s tests -p 'test_v331_installed_set.py' -v
+      - run: python -m tools.v331_installed_set --candidate-root candidate-set --installed-root installed-set --source-sha "${{ github.event.pull_request.head.sha }}" > INSTALLED-SET.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-SET-PREFLIGHT
+          path: INSTALLED-SET.json
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: 3.3.1-CANDIDATE-SET-PREFLIGHT
