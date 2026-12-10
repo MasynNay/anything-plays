@@ -1,7 +1,7 @@
 name: 3.3.1 | Private full-native candidate assembly
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/v331-full-native-assembly]
     paths:
       - 'packaging/**'
       - 'tools/v331_shell_verify.py'
