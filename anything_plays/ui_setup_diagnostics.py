@@ -634,6 +634,10 @@ def show_setup_diagnostics(app):
         command=lambda: show_hardware_acceptance(app),
     ).pack(anchor="w", pady=(0, 10))
 
+    from anything_plays.ui_console_compatibility import show_console_compatibility
+    ttk.Button(shell, text="Console compatibility matrix…",
+               command=lambda: show_console_compatibility(app)).pack(anchor="w", pady=(0, 10))
+
     holder = ttk.Frame(shell)
     holder.pack(fill="both", expand=True)
     canvas = tk.Canvas(holder, highlightthickness=0, borderwidth=0,
