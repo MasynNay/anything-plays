@@ -177,3 +177,6 @@ The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1,
 
 - Installed private full-native acceptance: real frozen Tk startup, native core discovery for all 18 profiles, Stream Mode and control playground, independent synthetic SRAM write/cold restore, and historical settings/save canaries. This does not prove stable upgrade or physical hardware; those remain separate.
 - Future Tracking Studio improvement: reproducible privacy-safe local session diagnostics, using aggregate counts and explicit export rather than camera frames or ROM paths.
+
+- Installed QA must use the real embedded game-launch resolver, not generic core metadata; fail with console-specific, path-free diagnostics and verify all 11 core families remain inside the installed bundle.
+- Future idea: add a local compatibility matrix to Check my setup, distinguishing bundled core discovery, verified native linkage, synthetic gameplay, and owner-tested real gameplay per console. No automatic game launches or personal library scan.
