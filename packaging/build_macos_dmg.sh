@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ "${AP_V331_STABLE_CANDIDATE:-0}" == "1" ]]; then
+  echo "3.3.1 stable upgrade rehearsal is Linux-only at this stage" >&2
+  exit 1
+fi
 if [[ "${AP_V331_CANDIDATE:-0}" == "1" ]]; then
   python3 -m tools.v331_shell_verify --check-flags
 fi
