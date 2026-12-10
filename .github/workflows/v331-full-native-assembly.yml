@@ -13,6 +13,8 @@ on:
       - 'anything_plays/v331_installed_smoke.py'
       - 'tools/run_v331_installed_smoke.py'
       - 'tests/test_v331_installed_smoke.py'
+      - 'tools/v331_installed_set.py'
+      - 'tests/test_v331_installed_set.py'
       - '.github/workflows/v331-full-native-assembly.yml'
 permissions:
   contents: read
@@ -151,7 +153,31 @@ jobs:
         with:
           name: 3.3.1-FULL-NATIVE-UNRELEASED-macos-x64
           path: candidate-set/macos-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-QA-linux-x64
+          path: installed-set/linux-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-QA-windows-x64
+          path: installed-set/windows-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-QA-macos-arm64
+          path: installed-set/macos-arm64
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-QA-macos-x64
+          path: installed-set/macos-x64
       - run: python -m tools.v331_candidate_set --root candidate-set --source-sha "${{ github.event.pull_request.head.sha }}" > CANDIDATE-SET.json
+      - run: python -m unittest discover -s tests -p 'test_v331_installed_set.py' -v
+      - run: python -m tools.v331_installed_set --candidate-root candidate-set --installed-root installed-set --source-sha "${{ github.event.pull_request.head.sha }}" > INSTALLED-SET.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-INSTALLED-SET-PREFLIGHT
+          path: INSTALLED-SET.json
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: 3.3.1-CANDIDATE-SET-PREFLIGHT
