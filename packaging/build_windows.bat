@@ -1,6 +1,10 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0.."
+if "%AP_V331_STABLE_CANDIDATE%"=="1" (
+  echo 3.3.1 stable upgrade rehearsal is Linux-only at this stage
+  exit /b 1
+)
 if "%AP_V331_CANDIDATE%"=="1" (
   python -m tools.v331_shell_verify --check-flags
   if errorlevel 1 exit /b 1

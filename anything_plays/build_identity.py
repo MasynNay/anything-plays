@@ -70,6 +70,13 @@ IDENTITIES = {
     },
     # Version-correct 3.2.0 -> 3.3.0 stable-upgrade QA identity.
     # Build flags alone never authorize a public release.
+    "v331_stable_candidate": {
+        "version": "3.3.1",
+        "channel": "v331_stable_candidate",
+        "title": "Anything Plays 3.3.1",
+        "settings_namespace": "anything-plays-31",
+        "public_release_approved": False,
+    },
     "v33_stable_candidate": {
         "version": "3.3.0",
         "channel": "v33_stable_candidate",

@@ -201,6 +201,14 @@ def run_smoke_gui(app_type, systems):
                             "startup input state was not verified"
                         )
                 if (result["passed"]
+                        and os.environ.get("AP_V331_STABLE_GUI_CHECK") == "1"):
+                    try:
+                        from anything_plays.v331_upgrade_smoke import exercise_upgrade
+                        result.update(exercise_upgrade(app, root, systems))
+                    except Exception:
+                        result["error"] = traceback.format_exc()[-9000:]
+                        result["passed"] = False
+                if (result["passed"]
                         and os.environ.get("AP_V331_GUI_SMOKE_CHECK") == "1"):
                     try:
                         from anything_plays.v331_installed_smoke import exercise_private_install
