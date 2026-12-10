@@ -174,3 +174,6 @@ The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1,
 
 - The four private 3.3.1 mGBA shell builds passed all 45 exact-head checks and were merged. Full-native assembly now has a dedicated source-pinned branch using the four published 3.3.0 baseline digests. Require successful repacking, original native notice comparison, ABI linkage and four-target byte preflight before claiming full-native package completion. Keep installed GUI, real hardware and release authorization independent.
 - Proposed after release: an acceptance evidence timeline with separate build, native link, installed GUI, hardware and rights stages; local-only setup recommendations from observed input suppression, without camera recording.
+
+- Installed private full-native acceptance: real frozen Tk startup, native core discovery for all 18 profiles, Stream Mode and control playground, independent synthetic SRAM write/cold restore, and historical settings/save canaries. This does not prove stable upgrade or physical hardware; those remain separate.
+- Future Tracking Studio improvement: reproducible privacy-safe local session diagnostics, using aggregate counts and explicit export rather than camera frames or ROM paths.

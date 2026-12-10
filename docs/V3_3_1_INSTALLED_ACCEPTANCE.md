@@ -1,0 +1,5 @@
+# 3.3.1 installed private acceptance
+
+The exact-source full-native workflow now launches the actual repacked installer on each native runner, in a newly seeded disposable HOME. The new explicit frozen smoke flag verifies immutable private identity, disarmed input, discovery of all 18 native console routes, actual synthetic control playground startup, Stream Mode composition, and private SRAM write/cold restore using a non-runnable synthetic fixture. Stable and earlier-QA settings and ROM-adjacent SRAM must survive unchanged. The verifier binds the receipt to exact installer bytes and source SHA; no unverified physical, legal or stable-upgrade flag may become true. Linux extracts DEB, Windows uses existing Inno unpack/install helper, macOS mounts and copies to a disposable writable app directory. No physical hardware, retail ROM, native game execution, or stable migration is certified. Fresh CI evidence is required before merging; parent #336 must be verified first.
+
+Future: privacy-safe diagnostics export and an owner-readable release acceptance timeline.
