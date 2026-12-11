@@ -8,6 +8,7 @@ import unicodedata
 
 ROM_PAGE_SIZE = 48
 MAX_QUERY_CHARS = 256
+ROM_SORT_MODES = ("Title A-Z", "Title Z-A", "Favorites first")
 
 
 def _search_text(value):
@@ -28,19 +29,35 @@ def matching_roms(games, query=""):
     words = _search_text(str(query)[:MAX_QUERY_CHARS]).split()
     if not words:
         return tuple(games)
-    return tuple(game for game in games
-                 if all(word in _search_text(game.stem) for word in words))
+    matches = []
+    for game in games:
+        title = _search_text(game.stem)
+        if all(word in title for word in words):
+            matches.append(game)
+    return tuple(matches)
 
 
-def select_rom_page(games, query="", index=0):
-    """Keep discovery order and make every discovered game reachable.
+def _title_key(game):
+    return (game.stem.casefold(), str(game).casefold(), str(game))
+
+
+def select_rom_page(games, query="", index=0, *, sort_mode=None, favorites=()):
+    """Filter and optionally sort all discovered games before pagination.
 
     Multiple whitespace-separated terms all match the normalized title.
     No regex, paths, filesystem access, or new background worker.
     """
     matches = matching_roms(games, query)
+    if sort_mode == ROM_SORT_MODES[0]:
+        matches = sorted(matches, key=_title_key)
+    elif sort_mode == ROM_SORT_MODES[1]:
+        matches = sorted(matches, key=_title_key, reverse=True)
+    elif sort_mode == ROM_SORT_MODES[2]:
+        favorite_games = set(favorites)
+        matches = sorted(matches, key=lambda game: (
+            game not in favorite_games, _title_key(game)))
     total = len(matches)
     pages = max(1, (total + ROM_PAGE_SIZE - 1) // ROM_PAGE_SIZE)
     index = min(max(0, index), pages - 1)
     start = index * ROM_PAGE_SIZE
-    return RomPage(matches[start:start + ROM_PAGE_SIZE], total, index, pages)
+    return RomPage(tuple(matches[start:start + ROM_PAGE_SIZE]), total, index, pages)
