@@ -331,12 +331,17 @@ class LibraryMixin:
         query = search.get() if search is not None else ""
         system = self.system_key.get()
         favorite_keys = getattr(self, "_rom_favorite_keys", set())
-        favorite_count = sum(favorite_id(system, rom) in favorite_keys for rom in games) if favorite_keys else 0
+        favorite_games = {rom for rom in games
+                          if favorite_keys and favorite_id(system, rom) in favorite_keys}
+        favorite_count = len(favorite_games)
         filter_var = getattr(self, "rom_favorites_only", None)
         favorites_only = bool(filter_var is not None and filter_var.get()
                               and not getattr(self, "_rom_favorites_error", False))
-        selection = tuple(rom for rom in games if favorite_id(system, rom) in favorite_keys) if favorites_only else games
-        page = select_rom_page(selection, query, index)
+        selection = tuple(rom for rom in games if rom in favorite_games) if favorites_only else games
+        sort_var = getattr(self, "rom_sort", None)
+        sort_mode = sort_var.get() if sort_var is not None else None
+        page = select_rom_page(selection, query, index, sort_mode=sort_mode,
+                               favorites=favorite_games)
         self._rom_page_index = page.index
         self._clear_library_tiles()
         self._update_rom_page_buttons(page.index > 0, page.index + 1 < page.pages)
