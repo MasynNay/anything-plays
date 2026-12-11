@@ -275,6 +275,12 @@ class LayoutMixin:
                         command=self.on_rom_search_changed).pack(side='left')
         ttk.Button(collection_row, text='Manage favorites…', style='Compact.TButton',
                    command=self.open_rom_favorites).pack(side='right')
+        from anything_plays.rom_shelf import ROM_SORT_MODES
+        self.rom_sort = tk.StringVar(value=ROM_SORT_MODES[0])
+        sort_menu = ttk.Combobox(collection_row, textvariable=self.rom_sort,
+                                values=ROM_SORT_MODES, state='readonly', width=14)
+        sort_menu.pack(side='left', padx=(6, 0))
+        sort_menu.bind('<<ComboboxSelected>>', self.on_rom_search_changed)
         shelf_actions = ttk.Frame(self.library_strip)
         shelf_actions.pack(fill='x', pady=(0, 6))
         shelf_actions.columnconfigure(0, weight=1, uniform='shelf_actions')
