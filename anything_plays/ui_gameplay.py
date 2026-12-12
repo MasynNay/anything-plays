@@ -14,6 +14,7 @@ from anything_plays.shortcuts import button_for_key
 from anything_plays.cameras import usable_bgr_frame
 from anything_plays.launch_error_messages import safe_worker_failure
 from anything_plays.live_tracking_inspector import clear_tracking_inspector
+from anything_plays.rom_recent import record_displayed_game
 
 
 _SAFE_GUI_ERROR_CLASSES = frozenset((
@@ -727,3 +728,4 @@ class GameplayMixin:
                 return
         self.game_photo = photo
         self._last_game_render = revision
+        record_displayed_game(self, generation)
