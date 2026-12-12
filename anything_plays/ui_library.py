@@ -549,6 +549,8 @@ class LibraryMixin:
         sort_var = getattr(self, 'rom_sort', None)
         if (sort_var is not None and sort_var.get() == ROM_SORT_MODES[3]
                 and getattr(self, '_rom_results_ready', False)
+                and getattr(self, '_rom_results_context', None)
+                == (self.system_key.get(), self.rom_directory)
                 and not getattr(self, '_closing', False)):
             self._render_library_page(0)
 
