@@ -89,6 +89,18 @@ def show_rom_favorites(app,store,system,games,*,current,on_change):
             return
         refresh()
         on_change(keys)
+    def health():
+        if not current():
+            status.set("Console or library changed. Close and reopen this organizer.")
+            return
+        from anything_plays.ui_rom_collection_health import show_collection_health
+        existing = getattr(win, "_collection_health_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            return
+        win._collection_health_window = show_collection_health(win, games, ids, keys)
+
+    ttk.Button(body, text="Collection health…", command=health).pack(anchor="w", pady=(0, 6))
     buttons=ttk.Frame(body)
     buttons.pack(fill="x")
     ttk.Button(buttons,text="Add favorite",command=lambda:change(True)).pack(side="left",padx=(0,4))

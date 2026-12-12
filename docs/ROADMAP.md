@@ -189,3 +189,9 @@ The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1,
 
 - Private full-native installed acceptance completed on all four targets (#337). Linux stable upgrade/extraction rollback now has a separate guarded exact-head rehearsal branch: preserve settings, console mappings and newest synthetic SRAM across old/new/old frozen startup. Native package-manager behavior, Windows/macOS upgrade/rollback and real hardware remain separate gates.
 - Future: a local Upgrade Safety Center with explicit before-upgrade snapshot, compatibility preview and restore choice; never silently restore an older save over newer progress. Include a path-free report of which data categories were verified.
+
+### Collection health and reconciliation (development)
+
+- Collection Health: a read-only window in the favorites organizer reports the current console's completed scan, normalized similar-title groups, extension totals and favorites outside the snapshot. It never compares ROM contents, rescans storage or modifies files. A game-limit warning distinguishes capped discovery from an exhaustive collection.
+- Future collection reconciliation: compare two explicitly chosen scan snapshots and explain added, removed-from-view and renamed candidates without inferring deletion. Any optional byte-identical comparison must be separately requested, bounded and tested against inaccessible storage; never delete games or saves automatically.
+- Future local play journal: opt-in, bounded confirmed-session history, with clear controls and no telemetry, automatic launches or raw paths in exported reports. Record actual successful sessions rather than launch attempts.
