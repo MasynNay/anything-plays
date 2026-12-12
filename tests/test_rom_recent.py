@@ -115,5 +115,48 @@ class RecentShelfTests(unittest.TestCase):
         self.assertEqual(select_rom_page(games, sort_mode="Recently played").games, games[::-1])
 
 
+class RecentOrganizerTkTests(unittest.TestCase):
+    def test_real_organizer_opt_in_clear_and_disable(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from anything_plays.ui_rom_favorites import show_rom_favorites
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(f"Tk display unavailable: {exc}")
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        history = RecentRomHistory()
+        app = SimpleNamespace(root=root, _recent_rom_history=history)
+        store = SimpleNamespace(load=lambda: {})
+        changes = Mock()
+        window = show_rom_favorites(app, store, "gba", (Path("Game.gba"),),
+                                    current=lambda: True, on_change=changes)
+        root.update_idletasks()
+
+        def descendants(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from descendants(child)
+
+        widgets = list(descendants(window))
+        toggle = next(w for w in widgets if isinstance(w, ttk.Checkbutton)
+                      and w.cget("text") == "Remember recent games this session")
+        clear = next(w for w in widgets if isinstance(w, ttk.Button)
+                     and w.cget("text") == "Clear recent")
+        self.assertFalse(history.enabled)
+        toggle.invoke()
+        self.assertTrue(history.enabled)
+        history.record("gba", "Game.gba", 1)
+        clear.invoke()
+        self.assertEqual(history.order("gba"), ())
+        history.record("gba", "Game.gba", 2)
+        toggle.invoke()
+        self.assertFalse(history.enabled)
+        self.assertEqual(history.order("gba"), ())
+        self.assertEqual(changes.call_count, 4)
+        window.destroy()
+
+
 if __name__ == "__main__":
     unittest.main()
