@@ -129,6 +129,10 @@ The development source now includes independent secondary zones and detector tun
 
 **Live tracking inspector:** open an opt-in local read-only panel for the latest processed observation and bounded aggregate counts. It distinguishes detections before the guard, outside-zone detections, candidate actions and confirmation-eligible actions by port. It does not claim actual native delivery or physical latency, and Stop/reset clears old observations. See [live inspector](V3_3_LIVE_TRACKING_INSPECTOR.md).
 
+## ROM collection organization — sort and deterministic discovery
+
+Development adds explicit title A-Z, title Z-A and favorites-first ordering across all discovered matches, before pagination. Search and Favorites only compose with each ordering; changing order resets to the first page and fences obsolete rendering. Discovery uses deterministic name ordering before the existing directory/game caps, without additional file reads. Sorting is session-local and never launches a game or changes favorites, saves or ROM files. Automated regression and Tk interaction checks gate integration; installed usability remains outstanding.
+
 ## Future product roadmap — proposals, not release commitments
 
 The product should be recognizable for turning anything that moves into a game controller. Retain the original visual identity, existing supported systems and offline operation. New ideas should have a demonstrable user benefit, bounded implementation, reproducible tests and an opt-in default where appropriate.
@@ -148,6 +152,8 @@ The product should be recognizable for turning anything that moves into a game c
 | 3.5 research | Input recipes and adaptive practice | Combine controller presets, calibration guidance and generated exercises for a particular play style; evaluate actual setup time and deliberate user acceptance. |
 | 3.4 research | Tracking Studio workspace | Unify live inspection, calibration, layout auditing and synthetic scenarios behind an opt-in entry point; preserve existing controls, keep the latest state distinct from saved settings. |
 | 3.5 research | Session health hints | Use bounded aggregate counts and measured software timing to suggest specific calibration or layout checks without silently altering settings or claiming detection accuracy. |
+| 3.4 research | Collection health and duplicate-title view | Show missing or similarly named titles using existing discovery metadata; distinguish name similarity from byte-identical files, never delete or move games automatically. |
+| 3.5 research | Local game-session journal | Opt-in successful-launch history and session duration, bounded per console with explicit clear controls; no ROM contents, telemetry or automatic launch. |
 | Later research | Multi-camera workspace | Investigate independently calibrated cameras and explicit player assignment, timestamp skew and safe loss handling; require measured CPU budgets and real-device QA before promising support. |
 | Later research | Additional console families or browser companion | Only after demand, compatibility, performance, legal packaging and a clear advantage over the desktop app are demonstrated. |
 

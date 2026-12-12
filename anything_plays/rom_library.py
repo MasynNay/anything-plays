@@ -53,9 +53,11 @@ def scan_rom_directory(folder, extensions, cancelled=None):
                 except OSError:
                     return False
 
-            folders[:] = sorted(folder for folder in folders
-                                if safe_child_folder(folder))
-            for name in files:
+            folders[:] = sorted((folder for folder in folders
+                                 if safe_child_folder(folder)),
+                                key=lambda name: (name.casefold(), name))
+            # Deterministic selection even when the game limit cuts a folder short.
+            for name in sorted(files, key=lambda name: (name.casefold(), name)):
                 if cancelled is not None and cancelled():
                     return []
                 path = Path(root) / name
@@ -76,7 +78,7 @@ def scan_rom_directory(folder, extensions, cancelled=None):
     except OSError:
         # A removable or network volume can disappear mid-scan.
         pass
-    return sorted(games, key=lambda path: (path.stem.casefold(), str(path).casefold()))
+    return sorted(games, key=lambda path: (path.stem.casefold(), str(path).casefold(), str(path)))
 
 
 def find_cover_art(rom):
