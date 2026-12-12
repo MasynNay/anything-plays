@@ -195,3 +195,15 @@ The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1,
 - Collection Health: a read-only window in the favorites organizer reports the current console's completed scan, normalized similar-title groups, extension totals and favorites outside the snapshot. It never compares ROM contents, rescans storage or modifies files. A game-limit warning distinguishes capped discovery from an exhaustive collection.
 - Future collection reconciliation: compare two explicitly chosen scan snapshots and explain added, removed-from-view and renamed candidates without inferring deletion. Any optional byte-identical comparison must be separately requested, bounded and tested against inaccessible storage; never delete games or saves automatically.
 - Future local play journal: opt-in, bounded confirmed-session history, with clear controls and no telemetry, automatic launches or raw paths in exported reports. Record actual successful sessions rather than launch attempts.
+
+### Recently played and private session history (development)
+
+- Implemented in the development branch: an optional session-only history, disabled on startup, tracks up to 128 distinct console/game identifiers globally. A game is recorded only after current embedded video is successfully published while its native session is running; failed starts, external developer backends, stale frames and stopped sessions do not count. The identifiers reuse local path-derived favorite hashes, not encrypted data. No filenames, timestamps or history are persisted or exported.
+- Use Manage favorites to enable history or clear all recent entries. Disabling history clears it. Select Recently played in the shelf to prioritize matching recent games; all other discovered games remain alphabetically reachable. Search and Favorites only continue to apply. A fresh launch starts with no history, by design.
+- Acceptance: native-session generation and stop fencing, bounded recency, stale scan isolation, full-library paging and a real Tk opt-in/clear workflow. Do not claim real device compatibility or installed release availability from source CI.
+
+### Additional product research
+
+- **Game resume dashboard:** explicitly choose a recent game from the current scan, distinguish battery-backed saves from save states, and surface core or save compatibility before launch. No automatic launching or save replacement.
+- **Tracking replay recipes:** compare generated multi-object motion sequences against two named control layouts with a compact per-player action timeline. Keep camera footage out of exported recipes by default.
+- **Privacy-first optional persistent journal:** separate opt-in after session-only validation, versioned bounded storage, explicit history deletion and export controls. Count only observed successful sessions; do not estimate active playtime from window visibility alone.
