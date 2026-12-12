@@ -129,6 +129,10 @@ The development source now includes independent secondary zones and detector tun
 
 **Live tracking inspector:** open an opt-in local read-only panel for the latest processed observation and bounded aggregate counts. It distinguishes detections before the guard, outside-zone detections, candidate actions and confirmation-eligible actions by port. It does not claim actual native delivery or physical latency, and Stop/reset clears old observations. See [live inspector](V3_3_LIVE_TRACKING_INSPECTOR.md).
 
+## Collection health — local read-only inspection
+
+Development adds a Collection health window inside the ROM favorites organizer. It summarizes the current console's completed scan, grouped normalized title matches, file extensions and favorites outside the snapshot. It does not compare game contents, re-scan storage, delete files or infer that an absent favorite is missing. The snapshot is explicitly bounded to the scanner's existing game limit. Future increments may add opt-in, locally hashed content comparison and a session journal after independent performance and privacy review.
+
 ## Future product roadmap — proposals, not release commitments
 
 The product should be recognizable for turning anything that moves into a game controller. Retain the original visual identity, existing supported systems and offline operation. New ideas should have a demonstrable user benefit, bounded implementation, reproducible tests and an opt-in default where appropriate.
@@ -148,6 +152,8 @@ The product should be recognizable for turning anything that moves into a game c
 | 3.5 research | Input recipes and adaptive practice | Combine controller presets, calibration guidance and generated exercises for a particular play style; evaluate actual setup time and deliberate user acceptance. |
 | 3.4 research | Tracking Studio workspace | Unify live inspection, calibration, layout auditing and synthetic scenarios behind an opt-in entry point; preserve existing controls, keep the latest state distinct from saved settings. |
 | 3.5 research | Session health hints | Use bounded aggregate counts and measured software timing to suggest specific calibration or layout checks without silently altering settings or claiming detection accuracy. |
+| 3.4 research | Collection reconciliation | Compare two explicit scan snapshots and explain added, removed-from-view and renamed candidates; never infer file deletion or mutate ROMs, saves or favorites. |
+| 3.5 research | Local play journal | Opt-in, bounded confirmed-session history, with explicit clear controls; no telemetry, automatic launches or raw paths in exported reports. |
 | Later research | Multi-camera workspace | Investigate independently calibrated cameras and explicit player assignment, timestamp skew and safe loss handling; require measured CPU budgets and real-device QA before promising support. |
 | Later research | Additional console families or browser companion | Only after demand, compatibility, performance, legal packaging and a clear advantage over the desktop app are demonstrated. |
 
