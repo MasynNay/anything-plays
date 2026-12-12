@@ -101,6 +101,33 @@ def show_rom_favorites(app,store,system,games,*,current,on_change):
         win._collection_health_window = show_collection_health(win, games, ids, keys)
 
     ttk.Button(body, text="Collection health…", command=health).pack(anchor="w", pady=(0, 6))
+    history = getattr(app, "_recent_rom_history", None)
+    if history is not None:
+        recent_row = ttk.Frame(body)
+        recent_row.pack(fill="x", pady=(0, 6))
+        enabled = tk.BooleanVar(win, value=history.enabled)
+
+        def update_history():
+            if not current():
+                enabled.set(history.enabled)
+                status.set("Console or library changed. Close and reopen this organizer.")
+                return
+            history.set_enabled(enabled.get())
+            on_change(keys)
+
+        def clear_history():
+            if not current():
+                status.set("Console or library changed. Close and reopen this organizer.")
+                return
+            history.clear()
+            on_change(keys)
+            status.set("Recent history cleared for every console in this app session.")
+
+        ttk.Checkbutton(recent_row, text="Remember recent games this session",
+                        variable=enabled, command=update_history).pack(side="left")
+        ttk.Button(recent_row, text="Clear recent", command=clear_history).pack(side="right")
+        ttk.Label(body, text="Off by default; no history saved to disk. Use Recently played sorting.",
+                  wraplength=570).pack(anchor="w", pady=(0, 6))
     buttons=ttk.Frame(body)
     buttons.pack(fill="x")
     ttk.Button(buttons,text="Add favorite",command=lambda:change(True)).pack(side="left",padx=(0,4))
