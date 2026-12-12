@@ -1,0 +1,5 @@
+# Console compatibility matrix
+
+Open Check my setup → Console compatibility matrix → Check all consoles. The 18-profile snapshot uses the actual embedded game-launch resolver, including dedicated N64 and Dolphin paths. It distinguishes located, missing, and failed checks; external emulator setups are not evaluated. No ROM, camera, core session, network request or settings change is performed. Existing resolver provenance checks may hash local core files and register the already vetted Windows runtime directory. The expensive discovery runs on one daemon worker per app, with cancellation between profiles and a 30-second polling deadline; an OS-blocked filesystem operation cannot be forcibly stopped, and another check is rejected until it returns. Stop active gameplay before scanning. Copy safe report explicitly copies only console IDs, status labels and counts; not names, paths, device data or hardware claims. Snapshot not a continuous monitor or ABI/gameplay test.
+
+Future: per-console local owner observations and explicit software linkage diagnostics, with separately displayed evidence scope, never implying retail-game compatibility from file discovery.
