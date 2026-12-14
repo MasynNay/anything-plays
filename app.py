@@ -4,7 +4,6 @@
 mixins so callbacks can still share the historical Tk state without rebuilding
 the layout or migrating a user's settings. No OS-level keyboard injection occurs.
 """
-
 import copy
 import os
 import sys
@@ -22,7 +21,6 @@ from anything_plays.ui_volume import VolumeMixin
 from anything_plays.ui_layout import LayoutMixin
 from anything_plays.ui_panels import AuxiliaryPanelsMixin
 from anything_plays.ui_library import LibraryMixin
-from anything_plays.rom_recent import RecentRomHistory
 from anything_plays.ui_profiles import ProfilesMixin
 from anything_plays.ui_theme import ThemeMixin
 from anything_plays.ui_zones import ZonesMixin
@@ -118,7 +116,7 @@ class App(ThemeMixin, LayoutMixin, AuxiliaryPanelsMixin, CameraMixin, Calibratio
         self.shelf_animation_target = None
         self.library_images = []
         self.current_rom = None
-        self._recent_rom_history = RecentRomHistory()
+        self.initialize_recent_history()
         self.status = tk.StringVar(value='Searching for cameras…')
         self.action = tk.StringVar(value='PREVIEW ONLY — no keyboard events are sent')
         self.game_status = tk.StringVar(value='Load your own game ROM')
