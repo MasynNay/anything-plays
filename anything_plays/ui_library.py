@@ -67,6 +67,10 @@ class LibraryMixin:
     and ``LayoutMixin.build``. They are not standalone widgets.
     """
 
+    def initialize_recent_history(self):
+        from anything_plays.rom_recent import RecentRomHistory
+        self._recent_rom_history = RecentRomHistory()
+
     def read_rom_directory(self):
         return self.read_rom_directories().get('gba', '')
 
