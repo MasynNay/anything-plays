@@ -1,6 +1,10 @@
 """Explicit save/load/remove controls for the local recipe library."""
 import tkinter as tk
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
+
+from anything_plays.movement_recipe_exchange import (
+    EXTENSION, export_recipe, read_recipe, recipe_summary,
+)
 
 from anything_plays.movement_recipe_store import validate_name
 from anything_plays.movement_recipes import MAX_RECIPE_CHARS
@@ -91,5 +95,57 @@ def build_recipe_library(parent, field, message, store):
     for label, command in (("Load", load), ("Save as…", save), ("Remove", remove),
                            ("Refresh", refresh)):
         ttk.Button(actions, text=label, command=command).pack(side="left", padx=(0, 4))
+    exchange = ttk.Frame(panel)
+    exchange.pack(fill="x", pady=(4, 0))
+    filetypes = (("Anything Plays recipe", "*.aprecipe.json"), ("JSON files", "*.json"))
+
+    def import_draft():
+        path = filedialog.askopenfilename(parent=parent, filetypes=filetypes)
+        if not path:
+            return
+        try:
+            text = read_recipe(path)
+            count, primary, secondary = recipe_summary(text)
+        except (OSError, ValueError, TypeError):
+            message.set("Portable recipe could not be validated. Draft unchanged.")
+            return
+        if not messagebox.askyesno(
+                "Preview portable recipe",
+                f"{count} observations; Color 1 visible in {primary}, Color 2 in {secondary}. "
+                "Replace the current draft? Saved recipes and active controls will not change.",
+                parent=parent):
+            return
+        field.delete("1.0", "end")
+        field.insert("1.0", text)
+        message.set("Portable recipe loaded into draft. Use recipe to replay or Save as to keep it.")
+
+    def export_draft():
+        size = field.count("1.0", "end-1c", "chars")
+        if size and size[0] > MAX_RECIPE_CHARS:
+            message.set("Recipe exceeds its text limit.")
+            return
+        text = field.get("1.0", "end-1c")
+        try:
+            count, _, _ = recipe_summary(text)
+        except ValueError:
+            message.set("Validate the draft before exporting.")
+            return
+        path = filedialog.asksaveasfilename(
+            parent=parent, filetypes=filetypes, defaultextension=EXTENSION,
+            initialfile="movement" + EXTENSION)
+        if not path:
+            return
+        try:
+            export_recipe(path, text)
+        except FileExistsError:
+            message.set("Choose a new filename. Existing files are never replaced.")
+            return
+        except (OSError, ValueError, TypeError):
+            message.set("Could not export portable recipe. Check filename and storage.")
+            return
+        message.set(f"Exported {count} observations without names, profiles or device data.")
+
+    ttk.Button(exchange, text="Import draft…", command=import_draft).pack(side="left", padx=(0, 4))
+    ttk.Button(exchange, text="Export draft…", command=export_draft).pack(side="left")
     refresh()
     return panel

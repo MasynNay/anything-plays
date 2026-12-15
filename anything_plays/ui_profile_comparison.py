@@ -138,8 +138,8 @@ def show_profile_comparison(app, parent):
         win._custom_recipe_window = editor
         editor.transient(win)
         editor.title("Custom movement recipe")
-        editor.geometry("650x760")
-        editor.minsize(510, 670)
+        editor.geometry("650x795")
+        editor.minsize(510, 710)
         panel = ttk.Frame(editor, padding=12)
         panel.pack(fill="both", expand=True)
         ttk.Label(panel, text="Each line: color 1 x,y | color 2 x,y | count. "
