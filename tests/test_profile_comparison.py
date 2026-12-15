@@ -78,6 +78,17 @@ class ProfileComparisonTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare_profiles(a, other, RECIPES[0])
 
+    def test_custom_recipe_replays_same_points_and_releases(self):
+        a = model(press_confirmation_frames=1, shuffle_enabled=False)
+        b = model(press_confirmation_frames=5, shuffle_enabled=False)
+        result = compare_profiles(a, b, "Custom recipe",
+                                  custom_text="-|-|1\\n.5,.5|-|5\\n-|-|1")
+        self.assertEqual(len(result.rows), 7)
+        self.assertEqual(result.different_steps, 4)
+        self.assertEqual(result.rows[-1].left.confirmed, ((), ()))
+        self.assertEqual(result.rows[-1].right.confirmed, ((), ()))
+        self.assertEqual(result.rows[1].positions, ((.5, .5), None))
+
     def test_invalid_recipe_rejected(self):
         with self.assertRaises(ValueError):
             compare_profiles(model(), model(), "unknown")
@@ -124,6 +135,28 @@ class ProfileComparisonTkTests(unittest.TestCase):
             self.assertEqual(len(table.get_children()), 0)
             store.return_value.get.assert_called_once()
             store.return_value.save.assert_not_called()
+            # Exercise actual recipe editor, selection reset and replay.
+            edit = next(w for w in widgets if isinstance(w, ttk.Button)
+                        and w.cget("text") == "Edit custom recipe")
+            edit.invoke()
+            editor = win._custom_recipe_window
+            editor_widgets = list(descendants(editor))
+            field = next(w for w in editor_widgets if isinstance(w, tk.Text))
+            use = next(w for w in editor_widgets if isinstance(w, ttk.Button)
+                       and w.cget("text") == "Use recipe")
+            field.delete("1.0", "end")
+            field.insert("1.0", "-|-|65")
+            use.invoke()
+            self.assertTrue(editor.winfo_exists())
+            field.delete("1.0", "end")
+            field.insert("1.0", ".5,.5|-|5\\n-|-|1")
+            use.invoke()
+            self.assertFalse(editor.winfo_exists())
+            self.assertEqual(combos[2].get(), "Custom recipe")
+            self.assertEqual(len(table.get_children()), 0)
+            only.invoke()
+            run.invoke()
+            self.assertEqual(len(table.get_children()), 6)
             win.destroy()
 
 
