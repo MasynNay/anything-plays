@@ -1,0 +1,75 @@
+"""Compare independent control profiles against the exact same synthetic positions."""
+from dataclasses import dataclass
+
+from anything_plays.control_playground import ControlPlayground
+from anything_plays.movement_recipes import MAX_STEPS, parse_recipe
+
+RECIPES = ("Grid sweep", "Intermittent target", "Two-target overlap")
+
+
+def recipe_positions(recipe):
+    """Fixed normalized positions, deliberately independent of either layout."""
+    idle = ("Idle", (None, None))
+    if recipe == RECIPES[0]:
+        result = [idle]
+        for y in (.17, .5, .83):
+            for x in (.17, .5, .83):
+                result.extend([("Hold", ((x, y), None))] * 5)
+                result.append(("Release", (None, None)))
+        return tuple(result)
+    if recipe == RECIPES[1]:
+        hit = ("Visible", ((.5, .5), None))
+        lost = ("Lost", (None, None))
+        return (idle,) + (hit, lost) * 5 + (hit,) * 5 + (lost,)
+    if recipe == RECIPES[2]:
+        both = ("Separated", ((.17, .5), (.83, .5)))
+        overlap = ("Overlap", ((.5, .5), (.5, .5)))
+        return (idle,) + (both,) * 6 + (overlap,) * 6 + (both,) * 6 + (idle,)
+    raise ValueError("Unknown comparison recipe.")
+
+
+@dataclass(frozen=True)
+class ComparisonRow:
+    phase: str
+    positions: tuple
+    left: object
+    right: object
+
+    @property
+    def different_ports(self):
+        return tuple(index for index in (0, 1)
+                     if self.left.confirmed[index] != self.right.confirmed[index])
+
+
+@dataclass(frozen=True)
+class ProfileComparison:
+    rows: tuple
+
+    @property
+    def different_steps(self):
+        return sum(bool(row.different_ports) for row in self.rows)
+
+    @property
+    def port_differences(self):
+        return tuple(sum(port in row.different_ports for row in self.rows)
+                     for port in (0, 1))
+
+    @property
+    def suppressions(self):
+        return (sum(row.left.suppressed for row in self.rows),
+                sum(row.right.suppressed for row in self.rows))
+
+
+def compare_profiles(left, right, recipe, *, custom_text=None):
+    """Run fresh detached models; never advance either input snapshot."""
+    if left.system != right.system or left.embedded != right.embedded:
+        raise ValueError("Compare layouts for the same console and backend.")
+    sequence = parse_recipe(custom_text) if custom_text is not None else recipe_positions(recipe)
+    if len(sequence) > MAX_STEPS:
+        raise ValueError("Comparison exceeds its observation bound.")
+    a = ControlPlayground(left.system, left.profile, embedded=left.embedded)
+    b = ControlPlayground(right.system, right.profile, embedded=right.embedded)
+    return ProfileComparison(tuple(
+        ComparisonRow(phase, points, a.step(*points), b.step(*points))
+        for phase, points in sequence
+    ))

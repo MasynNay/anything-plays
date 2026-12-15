@@ -37,6 +37,13 @@ jobs:
         run: python tools/check_repository_hygiene.py
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
+      - name: Tracking Studio and profile comparison widget tests
+        env:
+          AP_REQUIRE_TK: '1'
+        run: |
+          xvfb-run -a python -m unittest discover -s tests -p 'test_tracking_studio.py' -v
+          xvfb-run -a python -m unittest discover -s tests -p 'test_profile_comparison.py' -v
+          xvfb-run -a python -m unittest discover -s tests -p 'test_movement_recipes.py' -v
       - name: Headless GUI smoke test
         run: PYTHONPATH=. xvfb-run -a python tests/smoke_gui.py
       - name: 3.2 integrated setup GUI smoke (no devices or ROMs)

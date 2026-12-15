@@ -174,6 +174,11 @@ def build_tracking_panel(app, right):
         primary, text="Guided camera calibration…",
         command=app.open_calibration_wizard, style="Accent.TButton",
     ).pack(fill="x", pady=(5, 9))
+    def open_studio():
+        from anything_plays.ui_tracking_studio import show_tracking_studio
+        show_tracking_studio(app)
+    ttk.Button(primary, text="Tracking Studio…", command=open_studio,
+               style="Compact.TButton").pack(fill="x", pady=(0, 8))
     _actions(primary, (
         ("Pick from camera", app.pick_color),
         ("Pick from image", app.pick_image),
