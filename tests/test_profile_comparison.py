@@ -12,6 +12,8 @@ from anything_plays.system_profiles import default_for
 
 def model(**changes):
     profile = default_for("gba", DEFAULT)
+    # Deliberate fixed fixture: the center maps to Start in every test.
+    profile["zones"] = copy.deepcopy(DEFAULT["zones"])
     profile.update(changes)
     return ControlPlayground("gba", profile)
 
