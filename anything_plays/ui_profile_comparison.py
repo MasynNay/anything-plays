@@ -58,7 +58,7 @@ def show_profile_comparison(app, parent):
     holder.pack(fill="both", expand=True)
     cols = ("step", "phase", "positions", "a1", "a2", "b1", "b2", "diff")
     table = ttk.Treeview(holder, columns=cols, show="headings")
-    for key, label, width in zip(cols, ("#", "Phase", "P1 / P2 positions", "A P1", "A P2",
+    for key, label, width in zip(cols, ("#", "Phase", "Color 1 / 2 positions", "A P1", "A P2",
                                             "B P1", "B P2", "Changed ports"),
                                    (35, 78, 145, 90, 90, 90, 90, 92)):
         table.heading(key, text=label)
