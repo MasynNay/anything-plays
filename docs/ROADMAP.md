@@ -133,6 +133,14 @@ The development source now includes independent secondary zones and detector tun
 
 Development adds explicit title A-Z, title Z-A and favorites-first ordering across all discovered matches, before pagination. Search and Favorites only compose with each ordering; changing order resets to the first page and fences obsolete rendering. Discovery uses deterministic name ordering before the existing directory/game caps, without additional file reads. Sorting is session-local and never launches a game or changes favorites, saves or ROM files. Automated regression and Tk interaction checks gate integration; installed usability remains outstanding.
 
+## Tracking Studio workspace (development)
+
+A single Tracking Studio entry point in Primary Object opens guided calibration, live inspection, control playground, layout inspection and the scenario lab. Refresh reads current console, secondary mode, confirmation threshold and armed state without changing settings. Existing standalone entry points remain. Opening the workspace does not start hardware or arm controls.
+
+The new profile comparison tool runs two current or named saved layouts for the same console/backend against identical fixed normalized positions: grid sweep, intermittent visibility and two-target overlap. A bounded per-observation table shows confirmed actions separately for each player and each profile, with differences-only filtering, per-port difference totals and suppression counts. Neither profile is applied, and synthetic results do not certify camera accuracy or latency. The current editor snapshot is captured on opening; saved presets are read on explicit Run.
+
+Next research: an opt-in synthetic recipe editor with validation and replay, coverage-aware sampling for small zones, and privacy-safe export of aggregate comparison results without camera footage, ROM paths or preset names by default. Add a deliberate real-hardware acceptance checklist before recommending any layout change.
+
 ## Future product roadmap — proposals, not release commitments
 
 The product should be recognizable for turning anything that moves into a game controller. Retain the original visual identity, existing supported systems and offline operation. New ideas should have a demonstrable user benefit, bounded implementation, reproducible tests and an opt-in default where appropriate.
@@ -195,8 +203,3 @@ The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1,
 - Collection Health: a read-only window in the favorites organizer reports the current console's completed scan, normalized similar-title groups, extension totals and favorites outside the snapshot. It never compares ROM contents, rescans storage or modifies files. A game-limit warning distinguishes capped discovery from an exhaustive collection.
 - Future collection reconciliation: compare two explicitly chosen scan snapshots and explain added, removed-from-view and renamed candidates without inferring deletion. Any optional byte-identical comparison must be separately requested, bounded and tested against inaccessible storage; never delete games or saves automatically.
 - Future local play journal: opt-in, bounded confirmed-session history, with clear controls and no telemetry, automatic launches or raw paths in exported reports. Record actual successful sessions rather than launch attempts.
-
-### Tracking Studio workspace (development)
-
-- A single Tracking Studio entry point in Primary Object opens the existing calibration, live inspector, control playground, layout inspector and scenario lab. Refresh displays the current console, secondary-object mode, confirmation threshold and armed state without writing settings. Synthetic tools retain their opening snapshot and must be closed/reopened after edits. The studio does not arm controls or start hardware. Existing entry points remain available. The direct layout audit is read-only; the existing playground retains its explicit reviewed repair route.
-- Next: compare two named control profiles without applying either, show per-player differences in simulated routing, and provide a privacy-safe diagnostic checklist with explicit evidence labels. Real camera accuracy and end-to-end latency remain physical acceptance tasks.
