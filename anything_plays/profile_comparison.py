@@ -2,9 +2,9 @@
 from dataclasses import dataclass
 
 from anything_plays.control_playground import ControlPlayground
+from anything_plays.movement_recipes import MAX_STEPS, parse_recipe
 
 RECIPES = ("Grid sweep", "Intermittent target", "Two-target overlap")
-MAX_STEPS = 64
 
 
 def recipe_positions(recipe):
@@ -60,11 +60,11 @@ class ProfileComparison:
                 sum(row.right.suppressed for row in self.rows))
 
 
-def compare_profiles(left, right, recipe):
+def compare_profiles(left, right, recipe, *, custom_text=None):
     """Run fresh detached models; never advance either input snapshot."""
     if left.system != right.system or left.embedded != right.embedded:
         raise ValueError("Compare layouts for the same console and backend.")
-    sequence = recipe_positions(recipe)
+    sequence = parse_recipe(custom_text) if custom_text is not None else recipe_positions(recipe)
     if len(sequence) > MAX_STEPS:
         raise ValueError("Comparison exceeds its observation bound.")
     a = ControlPlayground(left.system, left.profile, embedded=left.embedded)
