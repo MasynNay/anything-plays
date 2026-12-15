@@ -82,7 +82,7 @@ class ProfileComparisonTests(unittest.TestCase):
         a = model(press_confirmation_frames=1, shuffle_enabled=False)
         b = model(press_confirmation_frames=5, shuffle_enabled=False)
         result = compare_profiles(a, b, "Custom recipe",
-                                  custom_text="-|-|1\\n.5,.5|-|5\\n-|-|1")
+                                  custom_text="-|-|1\n.5,.5|-|5\n-|-|1")
         self.assertEqual(len(result.rows), 7)
         self.assertEqual(result.different_steps, 4)
         self.assertEqual(result.rows[-1].left.confirmed, ((), ()))
@@ -149,7 +149,7 @@ class ProfileComparisonTkTests(unittest.TestCase):
             use.invoke()
             self.assertTrue(editor.winfo_exists())
             field.delete("1.0", "end")
-            field.insert("1.0", ".5,.5|-|5\\n-|-|1")
+            field.insert("1.0", ".5,.5|-|5\n-|-|1")
             use.invoke()
             self.assertFalse(editor.winfo_exists())
             self.assertEqual(combos[2].get(), "Custom recipe")
