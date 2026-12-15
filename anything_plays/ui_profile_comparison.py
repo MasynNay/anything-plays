@@ -74,7 +74,13 @@ def show_profile_comparison(app, parent):
     result = None
     custom_text = EXAMPLE
 
+    def retire_replay():
+        replay = getattr(win, "_trajectory_replay", None)
+        if replay is not None and replay.winfo_exists():
+            replay.destroy()
+
     def render():
+        replay_button.configure(state="normal" if result is not None else "disabled")
         for row in table.get_children():
             table.delete(row)
         if result is None:
@@ -98,6 +104,7 @@ def show_profile_comparison(app, parent):
 
     def run():
         nonlocal result
+        retire_replay()
         result = None
         render()
         if getattr(app, "_closing", False) or app.system_key.get() != system:
@@ -117,6 +124,7 @@ def show_profile_comparison(app, parent):
 
     def invalidate(*_args):
         nonlocal result
+        retire_replay()
         result = None
         render()
         status.set("Selection changed. Run comparison to see new results.")
@@ -183,6 +191,12 @@ def show_profile_comparison(app, parent):
     footer.pack(fill="x", pady=(8, 0))
     ttk.Button(footer, text="Run comparison", command=run).pack(side="left")
     ttk.Button(footer, text="Edit custom recipe", command=edit_recipe).pack(side="left", padx=5)
+    def replay():
+        if result is not None:
+            from anything_plays.ui_trajectory_replay import show_trajectory_replay
+            show_trajectory_replay(win, result)
+    replay_button = ttk.Button(footer, text="Replay", command=replay, state="disabled")
+    replay_button.pack(side="left", padx=4)
     ttk.Checkbutton(footer, text="Differences only", variable=differences_only,
                     command=render).pack(side="left", padx=10)
     ttk.Button(footer, text="Close", command=win.destroy).pack(side="right")
