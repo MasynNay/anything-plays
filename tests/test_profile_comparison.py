@@ -3,6 +3,7 @@ import copy
 from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
+import os
 
 from anything_plays.control_playground import ControlPlayground
 from anything_plays.profile_comparison import RECIPES, MAX_STEPS, compare_profiles, recipe_positions
@@ -102,6 +103,8 @@ class ProfileComparisonTkTests(unittest.TestCase):
         try:
             root = tk.Tk()
         except tk.TclError as exc:
+            if os.environ.get("AP_REQUIRE_TK") == "1":
+                raise
             self.skipTest(f"Tk unavailable: {exc}")
         self.addCleanup(root.destroy)
         root.withdraw()
