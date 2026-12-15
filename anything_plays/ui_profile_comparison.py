@@ -39,7 +39,7 @@ def show_profile_comparison(app, parent):
               font=("TkDefaultFont", 15, "bold")).pack(anchor="w")
     ttk.Label(body, text="Both layouts receive identical generated positions. Compare confirmed "
               "camera observations, not physical detection accuracy or game latency. "
-              "Nothing is applied or saved.", wraplength=620).pack(anchor="w", pady=(4, 8))
+              "Comparisons never apply or save controls. Recipes can be saved explicitly.", wraplength=620).pack(anchor="w", pady=(4, 8))
     selection = ttk.Frame(body)
     selection.pack(fill="x")
     a = tk.StringVar(win, value="Current editor")
@@ -130,8 +130,8 @@ def show_profile_comparison(app, parent):
         win._custom_recipe_window = editor
         editor.transient(win)
         editor.title("Custom movement recipe")
-        editor.geometry("620x690")
-        editor.minsize(480, 590)
+        editor.geometry("650x760")
+        editor.minsize(510, 670)
         panel = ttk.Frame(editor, padding=12)
         panel.pack(fill="both", expand=True)
         ttk.Label(panel, text="Each line: color 1 x,y | color 2 x,y | count. "
@@ -144,6 +144,10 @@ def show_profile_comparison(app, parent):
         message = tk.StringVar(editor)
         from anything_plays.ui_movement_board import build_movement_board
         build_movement_board(panel, field, message)
+        from anything_plays.movement_recipe_store import MovementRecipeStore
+        from anything_plays.ui_movement_recipe_library import build_recipe_library
+        recipe_store = MovementRecipeStore(Path(app.preferences_path).with_name("movement-recipes.json"))
+        build_recipe_library(panel, field, message, recipe_store)
         ttk.Label(panel, textvariable=message, wraplength=510).pack(anchor="w", pady=5)
 
         def use():
