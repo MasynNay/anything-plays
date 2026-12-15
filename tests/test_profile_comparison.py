@@ -51,6 +51,13 @@ class ProfileComparisonTests(unittest.TestCase):
         result = compare_profiles(a, b, "Intermittent target")
         self.assertGreater(result.different_steps, 0)
 
+    def test_overlap_suppression_is_reported_independently(self):
+        a = model(color2_enabled=True, color2_player="Player 1", cross_color_guard=False)
+        b = model(color2_enabled=True, color2_player="Player 1", cross_color_guard=True)
+        result = compare_profiles(a, b, "Two-target overlap")
+        self.assertEqual(result.suppressions[0], 0)
+        self.assertGreater(result.suppressions[1], 0)
+
     def test_comparison_never_advances_supplied_models(self):
         a, b = model(), model(press_confirmation_frames=3)
         before = copy.deepcopy((a.profile, b.profile))
@@ -90,7 +97,8 @@ class ProfileComparisonTkTests(unittest.TestCase):
                               _closing=False)
         with patch("anything_plays.ui_profile_comparison.snapshot_playground", return_value=a), \
                 patch("anything_plays.ui_profile_comparison.NamedPresetStore") as store:
-            store.return_value.list.return_value = ()
+            store.return_value.list.return_value = ("Alternative",)
+            store.return_value.get.return_value = {"profile": dict(a.profile, press_confirmation_frames=5)}
             win = show_profile_comparison(app, root)
             self.assertIs(show_profile_comparison(app, root), win)
             def descendants(w):
@@ -105,8 +113,14 @@ class ProfileComparisonTkTests(unittest.TestCase):
             self.assertEqual(len(table.get_children()), len(recipe_positions(RECIPES[0])))
             only = next(w for w in widgets if isinstance(w, ttk.Checkbutton))
             only.invoke()
+            self.assertGreater(len(table.get_children()), 0)
+            store.return_value.get.assert_called_once_with("gba", "Alternative")
+            combos = [w for w in widgets if isinstance(w, ttk.Combobox)]
+            combos[1].set("Current editor")
+            run.invoke()
             self.assertEqual(len(table.get_children()), 0)
-            store.return_value.get.assert_not_called()
+            store.return_value.get.assert_called_once()
+            store.return_value.save.assert_not_called()
             win.destroy()
 
 
