@@ -52,3 +52,34 @@ def parse_recipe(text):
     if not rows:
         raise ValueError("Add at least one observation.")
     return tuple(rows)
+
+
+def board_position(x, y, width, height):
+    """Convert a canvas click into a bounded normalized target position."""
+    if any(type(v) is not int for v in (x, y, width, height)):
+        raise ValueError("Invalid movement board coordinates.")
+    if width < 1 or height < 1 or not (0 <= x < width and 0 <= y < height):
+        raise ValueError("Click inside the movement board.")
+    return (x / width, y / height)
+
+
+def append_observation(text, primary, secondary, count):
+    """Append one validated row without altering the original on failure."""
+    if not isinstance(text, str) or len(text) > MAX_RECIPE_CHARS:
+        raise ValueError("Recipe exceeds its text limit.")
+    if type(count) is not int or not 1 <= count <= MAX_STEPS:
+        raise ValueError("Count must be a whole number from 1 to 64.")
+
+    def encode(point):
+        if point is None:
+            return "-"
+        if (not isinstance(point, (tuple, list)) or len(point) != 2
+                or any(type(v) not in (int, float) or not math.isfinite(v)
+                       or not 0 <= v < 1 for v in point)):
+            raise ValueError("Invalid target position.")
+        return ",".join(repr(float(v)) for v in point)
+
+    row = f"{encode(primary)} | {encode(secondary)} | {count}"
+    result = text.rstrip() + "\n" + row if text.strip() else row
+    parse_recipe(result)
+    return result
