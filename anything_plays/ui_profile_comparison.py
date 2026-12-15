@@ -6,6 +6,7 @@ from tkinter import ttk
 from anything_plays.control_playground import ControlPlayground
 from anything_plays.named_presets import NamedPresetStore
 from anything_plays.profile_comparison import RECIPES, compare_profiles
+from anything_plays.layout_probes import PROBE_RECIPES
 from anything_plays.movement_recipes import CUSTOM_RECIPE, EXAMPLE, MAX_RECIPE_CHARS, parse_recipe
 from anything_plays.ui_control_playground import snapshot_playground
 from anything_plays.systems import SYSTEMS
@@ -47,12 +48,20 @@ def show_profile_comparison(app, parent):
     recipe = tk.StringVar(win, value=RECIPES[0])
     for i, (label, var, values) in enumerate((
         ("Layout A", a, tuple(choices)), ("Layout B", b, tuple(choices)),
-        ("Movement recipe", recipe, (*RECIPES, CUSTOM_RECIPE))
+        ("Movement recipe", recipe, (*RECIPES, *PROBE_RECIPES, CUSTOM_RECIPE))
     )):
         selection.columnconfigure(i, weight=1)
         ttk.Label(selection, text=label).grid(row=0, column=i, sticky="w", padx=4)
         ttk.Combobox(selection, values=values, textvariable=var, state="readonly",
                      width=18).grid(row=1, column=i, sticky="ew", padx=4)
+    page = tk.StringVar(win, value="1")
+    paging = ttk.Frame(body)
+    paging.pack(fill="x", pady=(4, 0))
+    ttk.Label(paging, text="Layout probe page (1–8)").pack(side="left")
+    page_field = ttk.Spinbox(paging, from_=1, to=8, width=5, textvariable=page)
+    page_field.pack(side="left", padx=5)
+    probe_info = tk.StringVar(win)
+    ttk.Label(paging, textvariable=probe_info, wraplength=460).pack(side="left", fill="x", expand=True)
     status = tk.StringVar(win, value=warning or "Choose profiles and run a comparison.")
     ttk.Label(body, textvariable=status, wraplength=620, justify="left").pack(anchor="w", pady=8)
     holder = ttk.Frame(body)
@@ -81,6 +90,7 @@ def show_profile_comparison(app, parent):
 
     def render():
         replay_button.configure(state="normal" if result is not None else "disabled")
+        page_field.configure(state="normal" if recipe.get() in PROBE_RECIPES else "disabled")
         for row in table.get_children():
             table.delete(row)
         if result is None:
@@ -88,7 +98,7 @@ def show_profile_comparison(app, parent):
         for index, row in enumerate(result.rows, 1):
             if differences_only.get() and not row.different_ports:
                 continue
-            positions = " / ".join("–" if p is None else f"{p[0]:.2f},{p[1]:.2f}"
+            positions = " / ".join("–" if p is None else f"{p[0]:.4f},{p[1]:.4f}"
                                    for p in row.positions)
             actions = [", ".join(port) or "–" for observation in (row.left, row.right)
                        for port in observation.confirmed]
@@ -106,20 +116,34 @@ def show_profile_comparison(app, parent):
         nonlocal result
         retire_replay()
         result = None
+        probe_info.set("")
         render()
         if getattr(app, "_closing", False) or app.system_key.get() != system:
             status.set("Console changed. Close and reopen this comparison.")
             return
         try:
+            number = int(page.get()) if recipe.get() in PROBE_RECIPES else 1
+            if not 1 <= number <= 8:
+                raise ValueError("Invalid probe page.")
             result = compare_profiles(model(a.get()), model(b.get()), recipe.get(),
-                                      custom_text=custom_text if recipe.get() == CUSTOM_RECIPE else None)
+                                      custom_text=custom_text if recipe.get() == CUSTOM_RECIPE else None,
+                                      probe_page=number)
         except (OSError, ValueError, KeyError, TypeError, tk.TclError):
-            status.set("Comparison unavailable. Check the selected presets and reopen if needed.")
+            status.set("Comparison unavailable. Check the probe page or selected presets.")
             return
         p1, p2 = result.port_differences
         sa, sb = result.suppressions
         status.set(f"{result.different_steps}/{len(result.rows)} observations differ · "
                    f"P1 {p1}, P2 {p2} · suppressed detections A/B: {sa}/{sb}")
+        if result.probe_plan is not None:
+            plan = result.probe_plan
+            if plan.pages:
+                probe_info.set(f"Page {result.probe_page}/{plan.pages} · {len(plan.points)} shared positions")
+            else:
+                probe_info.set("No sampleable positions for this color; idle only.")
+            notes = (*plan.missing, *plan.blocked)
+            if notes:
+                status.set(status.get() + "\nNo witness or unavailable: " + ", ".join(notes))
         render()
 
     def invalidate(*_args):
@@ -127,6 +151,7 @@ def show_profile_comparison(app, parent):
         retire_replay()
         result = None
         render()
+        probe_info.set("")
         status.set("Selection changed. Run comparison to see new results.")
 
     def edit_recipe():
@@ -184,8 +209,13 @@ def show_profile_comparison(app, parent):
         editor.bind("<Escape>", lambda _event: editor.destroy())
         field.focus_set()
 
+    def selection_changed(*_args):
+        page.set("1")
+        invalidate()
+
     for variable in (a, b, recipe):
-        variable.trace_add("write", invalidate)
+        variable.trace_add("write", selection_changed)
+    page.trace_add("write", invalidate)
 
     footer = ttk.Frame(body)
     footer.pack(fill="x", pady=(8, 0))
@@ -203,4 +233,5 @@ def show_profile_comparison(app, parent):
     ttk.Label(body, text="Current editor is captured at opening; reopen after edits.",
               wraplength=620).pack(anchor="w", pady=(4, 0))
     win.bind("<Escape>", lambda _event: win.destroy())
+    render()
     return win

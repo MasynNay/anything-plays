@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from anything_plays.control_playground import ControlPlayground
 from anything_plays.movement_recipes import MAX_STEPS, parse_recipe
+from anything_plays.layout_probes import PROBE_RECIPES, plan_probes
 
 RECIPES = ("Grid sweep", "Intermittent target", "Two-target overlap")
 
@@ -44,6 +45,8 @@ class ComparisonRow:
 @dataclass(frozen=True)
 class ProfileComparison:
     rows: tuple
+    probe_plan: object = None
+    probe_page: int = 1
 
     @property
     def different_steps(self):
@@ -60,11 +63,20 @@ class ProfileComparison:
                 sum(row.right.suppressed for row in self.rows))
 
 
-def compare_profiles(left, right, recipe, *, custom_text=None):
+def compare_profiles(left, right, recipe, *, custom_text=None, probe_page=1):
     """Run fresh detached models; never advance either input snapshot."""
     if left.system != right.system or left.embedded != right.embedded:
         raise ValueError("Compare layouts for the same console and backend.")
-    sequence = parse_recipe(custom_text) if custom_text is not None else recipe_positions(recipe)
+    plan = None
+    if custom_text is not None:
+        sequence = parse_recipe(custom_text)
+    elif recipe in PROBE_RECIPES:
+        plan = plan_probes(left, right, PROBE_RECIPES.index(recipe))
+        if not plan.pages and (type(probe_page) is not int or probe_page != 1):
+            raise ValueError("No additional probe pages available.")
+        sequence = plan.sequence(probe_page) if plan.pages else (("Idle", (None, None)),)
+    else:
+        sequence = recipe_positions(recipe)
     if len(sequence) > MAX_STEPS:
         raise ValueError("Comparison exceeds its observation bound.")
     a = ControlPlayground(left.system, left.profile, embedded=left.embedded)
@@ -72,4 +84,4 @@ def compare_profiles(left, right, recipe, *, custom_text=None):
     return ProfileComparison(tuple(
         ComparisonRow(phase, points, a.step(*points), b.step(*points))
         for phase, points in sequence
-    ))
+    ), plan, probe_page)
