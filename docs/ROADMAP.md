@@ -145,7 +145,8 @@ Next research: an opt-in synthetic recipe editor with validation and replay, cov
 
 - The Tracking Studio comparison can edit and replay a session-local custom recipe. Each line specifies normalized primary and secondary coordinates (or absent targets) plus repeat count. Reject malformed coordinates, non-finite values, oversized text and sequences exceeding 64 observations. Both profiles receive the identical immutable sequence; the comparison resets when a profile or recipe selection changes. Nothing is written to disk or sent to the native input pipeline.
 - Added dedicated virtual-display CI checks for the Tracking Studio and comparison widgets; a missing display must now fail those explicit GUI checks instead of reporting a skip. Physical timing and camera accuracy still require device verification.
-- Next: visual click-to-place trajectory editing, bounded local named recipe storage with schema/versioning, and aggregate per-player action coverage reports. Keep generated positions separate from captured camera images and never silently apply a profile based on a simulation.
+- Implemented: a click-to-place board in the recipe editor supports both synthetic targets, independent removal, arrow-key nudging, repeat counts and appending bounded observations to the editable text draft. The board is a normalized position guide, not a live camera or a profile-specific zone preview.
+- Next: bounded local named recipe storage with schema/versioning, visual replay of the full trajectory, and aggregate per-player action coverage reports. Keep generated positions separate from captured camera images and never silently apply a profile based on a simulation.
 
 ## Future product roadmap — proposals, not release commitments
 
