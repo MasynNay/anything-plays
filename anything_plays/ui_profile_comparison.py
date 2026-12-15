@@ -130,17 +130,20 @@ def show_profile_comparison(app, parent):
         win._custom_recipe_window = editor
         editor.transient(win)
         editor.title("Custom movement recipe")
-        editor.geometry("600x420")
+        editor.geometry("620x690")
+        editor.minsize(480, 590)
         panel = ttk.Frame(editor, padding=12)
         panel.pack(fill="both", expand=True)
         ttk.Label(panel, text="Each line: color 1 x,y | color 2 x,y | count. "
                   "Use - for an absent target. Coordinates are normalized from 0 to less than 1. "
                   "Repeat up to 64 observations total; no real-time delay.",
                   wraplength=510, justify="left").pack(anchor="w", pady=(0, 6))
-        field = tk.Text(panel, height=9, width=45, wrap="none")
+        field = tk.Text(panel, height=6, width=45, wrap="none")
         field.pack(fill="both", expand=True)
         field.insert("1.0", custom_text)
         message = tk.StringVar(editor)
+        from anything_plays.ui_movement_board import build_movement_board
+        build_movement_board(panel, field, message)
         ttk.Label(panel, textvariable=message, wraplength=510).pack(anchor="w", pady=5)
 
         def use():
@@ -165,6 +168,7 @@ def show_profile_comparison(app, parent):
         controls.pack(fill="x")
         ttk.Button(controls, text="Use recipe", command=use).pack(side="left")
         ttk.Button(controls, text="Cancel", command=editor.destroy).pack(side="right")
+        ttk.Button(controls, text="Clear draft", command=lambda: field.delete("1.0", "end")).pack(side="left", padx=6)
         editor.bind("<Escape>", lambda _event: editor.destroy())
         field.focus_set()
 
