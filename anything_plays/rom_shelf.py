@@ -8,7 +8,7 @@ import unicodedata
 
 ROM_PAGE_SIZE = 48
 MAX_QUERY_CHARS = 256
-ROM_SORT_MODES = ("Title A-Z", "Title Z-A", "Favorites first")
+ROM_SORT_MODES = ("Title A-Z", "Title Z-A", "Favorites first", "Recently played")
 
 
 def _search_text(value):
@@ -41,7 +41,7 @@ def _title_key(game):
     return (game.stem.casefold(), str(game).casefold(), str(game))
 
 
-def select_rom_page(games, query="", index=0, *, sort_mode=None, favorites=()):
+def select_rom_page(games, query="", index=0, *, sort_mode=None, favorites=(), recent=()):
     """Filter and optionally sort all discovered games before pagination.
 
     Multiple whitespace-separated terms all match the normalized title.
@@ -56,6 +56,10 @@ def select_rom_page(games, query="", index=0, *, sort_mode=None, favorites=()):
         favorite_games = set(favorites)
         matches = sorted(matches, key=lambda game: (
             game not in favorite_games, _title_key(game)))
+    elif sort_mode == ROM_SORT_MODES[3]:
+        recent_ranks = {game: rank for rank, game in enumerate(recent)}
+        matches = sorted(matches, key=lambda game: (
+            recent_ranks.get(game, len(recent_ranks)), _title_key(game)))
     total = len(matches)
     pages = max(1, (total + ROM_PAGE_SIZE - 1) // ROM_PAGE_SIZE)
     index = min(max(0, index), pages - 1)

@@ -11,7 +11,7 @@ from PIL import Image, ImageTk
 from anything_plays.systems import SYSTEMS
 from anything_plays.cartridge_art import cartridge_image, cartridge_font
 from anything_plays.rom_library import scan_rom_directory, find_cover_art
-from anything_plays.rom_shelf import select_rom_page, ROM_PAGE_SIZE
+from anything_plays.rom_shelf import select_rom_page, ROM_PAGE_SIZE, ROM_SORT_MODES
 from anything_plays.rom_favorites import FavoriteStore, favorite_id
 from anything_plays.rom_library import MAX_GAMES
 from anything_plays.launch_error_messages import safe_launch_failure
@@ -66,6 +66,10 @@ class LibraryMixin:
     These methods use widgets and state initialized by ``App.__init__``
     and ``LayoutMixin.build``. They are not standalone widgets.
     """
+
+    def initialize_recent_history(self):
+        from anything_plays.rom_recent import RecentRomHistory
+        self._recent_rom_history = RecentRomHistory()
 
     def read_rom_directory(self):
         return self.read_rom_directories().get('gba', '')
@@ -340,8 +344,18 @@ class LibraryMixin:
         selection = tuple(rom for rom in games if rom in favorite_games) if favorites_only else games
         sort_var = getattr(self, "rom_sort", None)
         sort_mode = sort_var.get() if sort_var is not None else None
+        recent = ()
+        recent_note = ""
+        if sort_mode == ROM_SORT_MODES[3]:
+            history = getattr(self, "_recent_rom_history", None)
+            if history is not None and history.enabled:
+                by_key = {favorite_id(system, rom): rom for rom in games}
+                recent = tuple(by_key[key] for key in history.order(system) if key in by_key)
+                recent_note = f" · {len(recent)} recent in this scan"
+            else:
+                recent_note = " · Recent history off (Manage favorites)"
         page = select_rom_page(selection, query, index, sort_mode=sort_mode,
-                               favorites=favorite_games)
+                               favorites=favorite_games, recent=recent)
         self._rom_page_index = page.index
         self._clear_library_tiles()
         self._update_rom_page_buttons(page.index > 0, page.index + 1 < page.pages)
@@ -355,7 +369,7 @@ class LibraryMixin:
         if getattr(self, "_rom_favorites_error", False):
             favorite_note = " · Favorites unavailable; showing all games"
         self.library_summary.set(
-            f"ROM LIBRARY · {count} game(s){match_note}{page_note}{limit_note}{favorite_note}"
+            f"ROM LIBRARY · {count} game(s){match_note}{page_note}{limit_note}{favorite_note}{recent_note}"
         )
         if not page.games:
             ttk.Label(
@@ -536,6 +550,13 @@ class LibraryMixin:
     def show_library(self):
         self.playing_info.pack_forget()
         self.library_strip.pack(fill='x')
+        sort_var = getattr(self, 'rom_sort', None)
+        if (sort_var is not None and sort_var.get() == ROM_SORT_MODES[3]
+                and getattr(self, '_rom_results_ready', False)
+                and getattr(self, '_rom_results_context', None)
+                == (self.system_key.get(), self.rom_directory)
+                and not getattr(self, '_closing', False)):
+            self._render_library_page(0)
 
     def show_playing_info(self):
         self.library_strip.pack_forget()

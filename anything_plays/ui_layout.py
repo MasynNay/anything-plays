@@ -278,7 +278,7 @@ class LayoutMixin:
         from anything_plays.rom_shelf import ROM_SORT_MODES
         self.rom_sort = tk.StringVar(value=ROM_SORT_MODES[0])
         sort_menu = ttk.Combobox(collection_row, textvariable=self.rom_sort,
-                                values=ROM_SORT_MODES, state='readonly', width=14)
+                                values=ROM_SORT_MODES, state='readonly', width=16)
         sort_menu.pack(side='left', padx=(6, 0))
         sort_menu.bind('<<ComboboxSelected>>', self.on_rom_search_changed)
         shelf_actions = ttk.Frame(self.library_strip)
