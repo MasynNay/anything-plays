@@ -72,6 +72,8 @@ def compare_profiles(left, right, recipe, *, custom_text=None, probe_page=1):
         sequence = parse_recipe(custom_text)
     elif recipe in PROBE_RECIPES:
         plan = plan_probes(left, right, PROBE_RECIPES.index(recipe))
+        if not plan.pages and (type(probe_page) is not int or probe_page != 1):
+            raise ValueError("No additional probe pages available.")
         sequence = plan.sequence(probe_page) if plan.pages else (("Idle", (None, None)),)
     else:
         sequence = recipe_positions(recipe)
