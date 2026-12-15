@@ -38,6 +38,8 @@ jobs:
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
       - name: Tracking Studio and profile comparison widget tests
+        env:
+          AP_REQUIRE_TK: '1'
         run: |
           xvfb-run -a python -m unittest discover -s tests -p 'test_tracking_studio.py' -v
           xvfb-run -a python -m unittest discover -s tests -p 'test_profile_comparison.py' -v
