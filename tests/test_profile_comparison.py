@@ -7,10 +7,11 @@ import unittest
 from anything_plays.control_playground import ControlPlayground
 from anything_plays.profile_comparison import RECIPES, MAX_STEPS, compare_profiles, recipe_positions
 from anything_plays.settings_defaults import DEFAULT
+from anything_plays.system_profiles import default_for
 
 
 def model(**changes):
-    profile = copy.deepcopy(DEFAULT)
+    profile = default_for("gba", DEFAULT)
     profile.update(changes)
     return ControlPlayground("gba", profile)
 
