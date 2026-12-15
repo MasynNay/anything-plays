@@ -98,7 +98,7 @@ def show_profile_comparison(app, parent):
         for index, row in enumerate(result.rows, 1):
             if differences_only.get() and not row.different_ports:
                 continue
-            positions = " / ".join("–" if p is None else f"{p[0]:.2f},{p[1]:.2f}"
+            positions = " / ".join("–" if p is None else f"{p[0]:.4f},{p[1]:.4f}"
                                    for p in row.positions)
             actions = [", ".join(port) or "–" for observation in (row.left, row.right)
                        for port in observation.confirmed]
@@ -116,6 +116,7 @@ def show_profile_comparison(app, parent):
         nonlocal result
         retire_replay()
         result = None
+        probe_info.set("")
         render()
         if getattr(app, "_closing", False) or app.system_key.get() != system:
             status.set("Console changed. Close and reopen this comparison.")
@@ -139,7 +140,7 @@ def show_profile_comparison(app, parent):
             if plan.pages:
                 probe_info.set(f"Page {result.probe_page}/{plan.pages} · {len(plan.points)} shared positions")
             else:
-                probe_info.set("No sampleable positions for this color.")
+                probe_info.set("No sampleable positions for this color; idle only.")
             notes = (*plan.missing, *plan.blocked)
             if notes:
                 status.set(status.get() + "\nNo witness or unavailable: " + ", ".join(notes))
