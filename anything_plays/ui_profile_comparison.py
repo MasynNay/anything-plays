@@ -6,6 +6,7 @@ from tkinter import ttk
 from anything_plays.control_playground import ControlPlayground
 from anything_plays.named_presets import NamedPresetStore
 from anything_plays.profile_comparison import RECIPES, compare_profiles
+from anything_plays.movement_recipes import CUSTOM_RECIPE, EXAMPLE, MAX_RECIPE_CHARS, parse_recipe
 from anything_plays.ui_control_playground import snapshot_playground
 from anything_plays.systems import SYSTEMS
 
@@ -46,7 +47,7 @@ def show_profile_comparison(app, parent):
     recipe = tk.StringVar(win, value=RECIPES[0])
     for i, (label, var, values) in enumerate((
         ("Layout A", a, tuple(choices)), ("Layout B", b, tuple(choices)),
-        ("Movement recipe", recipe, RECIPES)
+        ("Movement recipe", recipe, (*RECIPES, CUSTOM_RECIPE))
     )):
         selection.columnconfigure(i, weight=1)
         ttk.Label(selection, text=label).grid(row=0, column=i, sticky="w", padx=4)
@@ -71,6 +72,7 @@ def show_profile_comparison(app, parent):
     horizontal.pack(fill="x")
     differences_only = tk.BooleanVar(win, value=False)
     result = None
+    custom_text = EXAMPLE
 
     def render():
         for row in table.get_children():
@@ -102,7 +104,8 @@ def show_profile_comparison(app, parent):
             status.set("Console changed. Close and reopen this comparison.")
             return
         try:
-            result = compare_profiles(model(a.get()), model(b.get()), recipe.get())
+            result = compare_profiles(model(a.get()), model(b.get()), recipe.get(),
+                                      custom_text=custom_text if recipe.get() == CUSTOM_RECIPE else None)
         except (OSError, ValueError, KeyError, TypeError, tk.TclError):
             status.set("Comparison unavailable. Check the selected presets and reopen if needed.")
             return
@@ -112,9 +115,66 @@ def show_profile_comparison(app, parent):
                    f"P1 {p1}, P2 {p2} · suppressed detections A/B: {sa}/{sb}")
         render()
 
+    def invalidate(*_args):
+        nonlocal result
+        result = None
+        render()
+        status.set("Selection changed. Run comparison to see new results.")
+
+    def edit_recipe():
+        existing = getattr(win, "_custom_recipe_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            return
+        editor = tk.Toplevel(win)
+        win._custom_recipe_window = editor
+        editor.transient(win)
+        editor.title("Custom movement recipe")
+        editor.geometry("600x420")
+        panel = ttk.Frame(editor, padding=12)
+        panel.pack(fill="both", expand=True)
+        ttk.Label(panel, text="Each line: color 1 x,y | color 2 x,y | count. "
+                  "Use - for an absent target. Coordinates are normalized from 0 to less than 1. "
+                  "Repeat up to 64 observations total; no real-time delay.",
+                  wraplength=510, justify="left").pack(anchor="w", pady=(0, 6))
+        field = tk.Text(panel, height=9, width=45, wrap="none")
+        field.pack(fill="both", expand=True)
+        field.insert("1.0", custom_text)
+        message = tk.StringVar(editor)
+        ttk.Label(panel, textvariable=message, wraplength=510).pack(anchor="w", pady=5)
+
+        def use():
+            nonlocal custom_text
+            # Check Tk character count before copying an unbounded paste.
+            size = int(field.count("1.0", "end-1c", "chars")[0]) if field.compare("1.0", "!=", "end-1c") else 0
+            if size > MAX_RECIPE_CHARS:
+                message.set("Recipe exceeds its text limit.")
+                return
+            value = field.get("1.0", "end-1c")
+            try:
+                parse_recipe(value)
+            except ValueError as exc:
+                message.set(str(exc))
+                return
+            custom_text = value
+            recipe.set(CUSTOM_RECIPE)
+            invalidate()
+            editor.destroy()
+
+        controls = ttk.Frame(panel)
+        controls.pack(fill="x")
+        ttk.Button(controls, text="Use recipe", command=use).pack(side="left")
+        ttk.Button(controls, text="Cancel", command=editor.destroy).pack(side="right")
+        editor.bind("<Escape>", lambda _event: editor.destroy())
+        field.focus_set()
+
+    for variable in (a, b, recipe):
+        variable.trace_add("write", invalidate)
+
     footer = ttk.Frame(body)
     footer.pack(fill="x", pady=(8, 0))
     ttk.Button(footer, text="Run comparison", command=run).pack(side="left")
+    ttk.Button(footer, text="Edit custom recipe", command=edit_recipe).pack(side="left", padx=5)
     ttk.Checkbutton(footer, text="Differences only", variable=differences_only,
                     command=render).pack(side="left", padx=10)
     ttk.Button(footer, text="Close", command=win.destroy).pack(side="right")
