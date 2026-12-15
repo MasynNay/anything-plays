@@ -1,6 +1,7 @@
 """Tracking Studio navigation, read-only status and real Tk controls."""
 from types import SimpleNamespace
 import unittest
+import os
 from unittest.mock import Mock, patch
 import tkinter as tk
 from tkinter import ttk
@@ -63,6 +64,8 @@ class StudioTests(unittest.TestCase):
         try:
             root = tk.Tk()
         except tk.TclError as exc:
+            if os.environ.get("AP_REQUIRE_TK") == "1":
+                raise
             self.skipTest(f"Tk display unavailable: {exc}")
         self.addCleanup(root.destroy)
         root.withdraw()
