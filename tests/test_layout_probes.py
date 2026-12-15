@@ -106,5 +106,54 @@ class LayoutProbeTests(unittest.TestCase):
         self.assertEqual((a.profile,b.profile),before)
 
 
+class ProbeTkTests(unittest.TestCase):
+    def test_actual_comparison_selects_probe_page_and_retires_stale_replay(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from types import SimpleNamespace
+        from anything_plays.ui_profile_comparison import show_profile_comparison
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            if os.environ.get("AP_REQUIRE_TK") == "1":
+                raise
+            self.skipTest(str(exc))
+        self.addCleanup(root.destroy)
+        a = model()
+        app = SimpleNamespace(preferences_path="preferences.json", THEMES={},
+                              system_key=SimpleNamespace(get=lambda:"gba"), _closing=False)
+        with patch("anything_plays.ui_profile_comparison.snapshot_playground",return_value=a), \
+                patch("anything_plays.ui_profile_comparison.NamedPresetStore") as store:
+            store.return_value.list.return_value = ()
+            win = show_profile_comparison(app, root)
+            def descendants(w):
+                for child in w.winfo_children():
+                    yield child
+                    yield from descendants(child)
+            widgets=list(descendants(win))
+            combos=[w for w in widgets if isinstance(w,ttk.Combobox)]
+            table=next(w for w in widgets if isinstance(w,ttk.Treeview))
+            spin=next(w for w in widgets if isinstance(w,ttk.Spinbox))
+            buttons={w.cget("text"):w for w in widgets if isinstance(w,ttk.Button)}
+            self.assertTrue(spin.instate(["disabled"]))
+            combos[2].set(PROBE_RECIPES[0])
+            self.assertFalse(spin.instate(["disabled"]))
+            buttons["Run comparison"].invoke()
+            self.assertEqual(len(table.get_children()),13)
+            buttons["Replay"].invoke()
+            replay=win._trajectory_replay
+            self.assertTrue(replay.winfo_exists())
+            spin.set("2")
+            self.assertFalse(replay.winfo_exists())
+            self.assertEqual(len(table.get_children()),0)
+            buttons["Run comparison"].invoke()
+            self.assertTrue(buttons["Replay"].instate(["disabled"]))
+            combos[2].set(PROBE_RECIPES[1])
+            self.assertEqual(spin.get(),"1")
+            buttons["Run comparison"].invoke()
+            self.assertEqual(len(table.get_children()),1)
+            win.destroy()
+
+
 if __name__ == "__main__":
     unittest.main()
