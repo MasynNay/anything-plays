@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from anything_plays.control_playground import ControlPlayground
 from anything_plays.movement_recipes import MAX_STEPS, parse_recipe
 from anything_plays.layout_probes import PROBE_RECIPES, plan_probes
+from anything_plays.boundary_probes import BOUNDARY_RECIPES, plan_boundaries
 
 RECIPES = ("Grid sweep", "Intermittent target", "Two-target overlap")
 
@@ -70,8 +71,9 @@ def compare_profiles(left, right, recipe, *, custom_text=None, probe_page=1):
     plan = None
     if custom_text is not None:
         sequence = parse_recipe(custom_text)
-    elif recipe in PROBE_RECIPES:
-        plan = plan_probes(left, right, PROBE_RECIPES.index(recipe))
+    elif recipe in (*PROBE_RECIPES, *BOUNDARY_RECIPES):
+        plan = (plan_probes(left, right, PROBE_RECIPES.index(recipe)) if recipe in PROBE_RECIPES
+                else plan_boundaries(left, right, BOUNDARY_RECIPES.index(recipe)))
         if not plan.pages and (type(probe_page) is not int or probe_page != 1):
             raise ValueError("No additional probe pages available.")
         sequence = plan.sequence(probe_page) if plan.pages else (("Idle", (None, None)),)
@@ -91,9 +93,11 @@ def _compare_sequence(left, right, sequence, plan, probe_page):
     ), plan, probe_page)
 
 
-def compare_probe_pages(left, right, color):
+def compare_probe_pages(left, right, color, *, boundary=False):
     """Compute one plan and run each page with independent confirmation gates."""
-    plan = plan_probes(left, right, color)
+    if type(boundary) is not bool:
+        raise ValueError("Invalid probe kind.")
+    plan = plan_boundaries(left, right, color) if boundary else plan_probes(left, right, color)
     if plan.pages > 8:
         raise ValueError("Probe plan exceeds the report page limit.")
     if not plan.pages:
