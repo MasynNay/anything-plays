@@ -30,10 +30,14 @@ def show_tracking_report(parent, results, system):
                f"Suppressed detections A/B: {report['suppressed'][0]}/{report['suppressed'][1]}")
     probe = report["probe"]
     if probe is not None:
+        unit = "crossings" if probe.get("kind") == "boundary" else "positions"
         summary += (f"\nColor {probe['color']}: {probe['sampled_positions']}/{probe['total_positions']} "
-                    f"positions sampled · {probe['total_pages']} planned pages\n"
+                    f"{unit} sampled · {probe['total_pages']} planned pages\n"
                     f"No-witness zones: {probe['no_witness_count']} · "
                     f"Unavailable layouts: {probe['unavailable_layout_count']}")
+        if probe.get("kind") == "boundary":
+            summary += (f"\nConfirmed action changes A/B: {probe['confirmed_crossings'][0]}/"
+                        f"{probe['confirmed_crossings'][1]} · budget omissions: {probe['omitted_crossings']}")
     ttk.Label(body, text=summary, justify="left", wraplength=490).pack(anchor="w", pady=5)
     holder = ttk.Frame(body)
     holder.pack(fill="both", expand=True)

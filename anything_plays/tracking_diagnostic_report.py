@@ -56,6 +56,21 @@ def build_report(results, system):
                                           for result in results for i,row in enumerate(result.rows)),
                  "total_pages": plan.pages,
                  "no_witness_count": len(plan.missing), "unavailable_layout_count": len(plan.blocked)}
+    if plan is not None and getattr(plan, "kind", "") == "boundary":
+        probe["kind"] = "boundary"
+        probe["omitted_crossings"] = plan.omitted
+        # Compare settled confirmed outputs before and after each crossing.
+        transitions = [0, 0]
+        for result in results:
+            for i, row in enumerate(result.rows):
+                if (i > 0 and row.phase.startswith("Probe ") and
+                        result.rows[i-1].phase == row.phase and
+                        result.rows[i-1].positions != row.positions):
+                    before = result.rows[i-1]
+                    after = result.rows[min(i+4, len(result.rows)-1)]
+                    for index, side in enumerate(("left", "right")):
+                        transitions[index] += int(getattr(before, side).confirmed != getattr(after, side).confirmed)
+        probe["confirmed_crossings"] = transitions
     return {"format": FORMAT, "version": VERSION, "system": system,
             "scope": "synthetic observations only", "pages": list(pages),
             "probe": probe, "observations": sum(len(r.rows) for r in results),
