@@ -13,6 +13,7 @@ TOOLS = (
     ("layout", "Layout inspector", "Inspect zone overlap, reachable actions and geometric coverage."),
     ("scenario", "Scenario lab", "Compare confirmation and overlap settings on generated movement."),
     ("comparison", "Profile comparison", "Compare saved or current layouts on identical motion recipes."),
+    ("recommendations", "Configuration review", "Review geometric findings and confirmation trade-offs."),
 )
 
 
@@ -47,6 +48,9 @@ def launch_tool(app, parent, key):
     if key == "comparison":
         from anything_plays.ui_profile_comparison import show_profile_comparison
         return show_profile_comparison(app, parent)
+    if key == "recommendations":
+        from anything_plays.ui_tracking_recommendations import show_tracking_recommendations
+        return show_tracking_recommendations(parent, snapshot_playground(app))
     raise ValueError("Unknown tracking tool.")
 
 
@@ -64,8 +68,8 @@ def show_tracking_studio(app):
     app._tracking_studio_window = win
     win.transient(app.root)
     win.title("Tracking Studio")
-    win.geometry("660x640")
-    win.minsize(485, 560)
+    win.geometry("660x710")
+    win.minsize(485, 620)
     body = ttk.Frame(win, padding=14)
     body.pack(fill="both", expand=True)
     ttk.Label(body, text="Tracking Studio", font=("TkDefaultFont", 17, "bold")).pack(anchor="w")
