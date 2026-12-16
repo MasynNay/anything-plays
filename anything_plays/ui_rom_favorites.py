@@ -100,7 +100,21 @@ def show_rom_favorites(app,store,system,games,*,current,on_change):
             return
         win._collection_health_window = show_collection_health(win, games, ids, keys)
 
-    ttk.Button(body, text="Collection health…", command=health).pack(anchor="w", pady=(0, 6))
+    def recovery():
+        if not current():
+            status.set("Console or library changed. Close and reopen this organizer.")
+            return
+        selected=listing.curselection()
+        if not selected:
+            status.set("Select a game to inspect its cartridge saves.")
+            return
+        from anything_plays.ui_save_recovery import show_save_recovery
+        show_save_recovery(app, win, system, shown[selected[0]], current=current)
+
+    tools=ttk.Frame(body)
+    tools.pack(fill="x", pady=(0, 6))
+    ttk.Button(tools, text="Collection health…", command=health).pack(side="left")
+    ttk.Button(tools, text="Save Recovery Center…", command=recovery).pack(side="left", padx=4)
     history = getattr(app, "_recent_rom_history", None)
     if history is not None:
         recent_row = ttk.Frame(body)
