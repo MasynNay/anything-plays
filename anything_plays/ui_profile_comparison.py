@@ -7,6 +7,9 @@ from anything_plays.control_playground import ControlPlayground
 from anything_plays.named_presets import NamedPresetStore
 from anything_plays.profile_comparison import RECIPES, compare_profiles, compare_probe_pages
 from anything_plays.layout_probes import PROBE_RECIPES
+from anything_plays.boundary_probes import BOUNDARY_RECIPES
+
+PAGED_RECIPES = (*PROBE_RECIPES, *BOUNDARY_RECIPES)
 from anything_plays.movement_recipes import CUSTOM_RECIPE, EXAMPLE, MAX_RECIPE_CHARS, parse_recipe
 from anything_plays.ui_control_playground import snapshot_playground
 from anything_plays.systems import SYSTEMS
@@ -48,7 +51,7 @@ def show_profile_comparison(app, parent):
     recipe = tk.StringVar(win, value=RECIPES[0])
     for i, (label, var, values) in enumerate((
         ("Layout A", a, tuple(choices)), ("Layout B", b, tuple(choices)),
-        ("Movement recipe", recipe, (*RECIPES, *PROBE_RECIPES, CUSTOM_RECIPE))
+        ("Movement recipe", recipe, (*RECIPES, *PAGED_RECIPES, CUSTOM_RECIPE))
     )):
         selection.columnconfigure(i, weight=1)
         ttk.Label(selection, text=label).grid(row=0, column=i, sticky="w", padx=4)
@@ -98,8 +101,8 @@ def show_profile_comparison(app, parent):
 
     def render():
         replay_button.configure(state="normal" if result is not None else "disabled")
-        page_field.configure(state="normal" if recipe.get() in PROBE_RECIPES else "disabled")
-        all_pages_button.configure(state="normal" if recipe.get() in PROBE_RECIPES else "disabled")
+        page_field.configure(state="normal" if recipe.get() in PAGED_RECIPES else "disabled")
+        all_pages_button.configure(state="normal" if recipe.get() in PAGED_RECIPES else "disabled")
         report_button.configure(state="normal" if result is not None else "disabled")
         for row in table.get_children():
             table.delete(row)
@@ -132,7 +135,7 @@ def show_profile_comparison(app, parent):
             status.set("Console changed. Close and reopen this comparison.")
             return
         try:
-            number = int(page.get()) if recipe.get() in PROBE_RECIPES else 1
+            number = int(page.get()) if recipe.get() in PAGED_RECIPES else 1
             if not 1 <= number <= 8:
                 raise ValueError("Invalid probe page.")
             result = compare_profiles(model(a.get()), model(b.get()), recipe.get(),
@@ -148,22 +151,28 @@ def show_profile_comparison(app, parent):
         if result.probe_plan is not None:
             plan = result.probe_plan
             if plan.pages:
-                probe_info.set(f"Page {result.probe_page}/{plan.pages} · {len(plan.points)} shared positions")
+                unit = "crossings" if getattr(plan, "kind", "") == "boundary" else "positions"
+                omitted = getattr(plan, "omitted", 0)
+                probe_info.set(f"Page {result.probe_page}/{plan.pages} · {len(plan.points)} shared {unit}"
+                               + (f" · {omitted} omitted" if omitted else ""))
             else:
                 probe_info.set("No sampleable positions for this color; idle only.")
             notes = (*plan.missing, *plan.blocked)
             if notes:
-                status.set(status.get() + "\nNo witness or unavailable: " + ", ".join(notes))
+                status.set(status.get() + "\nNo witness or unavailable: " + ", ".join(notes[:8])
+                           + (f" · {len(notes)-8} more (see report counts)" if len(notes)>8 else ""))
         render()
 
     def report_all():
         if (getattr(app, "_closing", False) or app.system_key.get() != system
-                or recipe.get() not in PROBE_RECIPES):
+                or recipe.get() not in PAGED_RECIPES):
             return
         retire_report()
         try:
             from anything_plays.ui_tracking_diagnostic_report import show_tracking_report
-            pages = compare_probe_pages(model(a.get()), model(b.get()), PROBE_RECIPES.index(recipe.get()))
+            boundary = recipe.get() in BOUNDARY_RECIPES
+            family = BOUNDARY_RECIPES if boundary else PROBE_RECIPES
+            pages = compare_probe_pages(model(a.get()), model(b.get()), family.index(recipe.get()), boundary=boundary)
             show_tracking_report(win, pages, system)
         except (OSError, ValueError, KeyError, TypeError, tk.TclError):
             status.set("Diagnostic report unavailable. Check the selected presets.")
