@@ -5,7 +5,7 @@ from tkinter import ttk
 
 from anything_plays.control_playground import ControlPlayground
 from anything_plays.named_presets import NamedPresetStore
-from anything_plays.profile_comparison import RECIPES, compare_profiles
+from anything_plays.profile_comparison import RECIPES, compare_profiles, compare_probe_pages
 from anything_plays.layout_probes import PROBE_RECIPES
 from anything_plays.movement_recipes import CUSTOM_RECIPE, EXAMPLE, MAX_RECIPE_CHARS, parse_recipe
 from anything_plays.ui_control_playground import snapshot_playground
@@ -32,8 +32,8 @@ def show_profile_comparison(app, parent):
     parent._profile_comparison = win
     win.transient(parent)
     win.title("Tracking profile comparison")
-    win.geometry("870x570")
-    win.minsize(650, 450)
+    win.geometry("930x590")
+    win.minsize(750, 470)
     body = ttk.Frame(win, padding=12)
     body.pack(fill="both", expand=True)
     ttk.Label(body, text="Compare routing · " + SYSTEMS[system].title,
@@ -60,6 +60,8 @@ def show_profile_comparison(app, parent):
     ttk.Label(paging, text="Layout probe page (1–8)").pack(side="left")
     page_field = ttk.Spinbox(paging, from_=1, to=8, width=5, textvariable=page)
     page_field.pack(side="left", padx=5)
+    all_pages_button = ttk.Button(paging, text="All pages report")
+    all_pages_button.pack(side="right", padx=4)
     probe_info = tk.StringVar(win)
     ttk.Label(paging, textvariable=probe_info, wraplength=460).pack(side="left", fill="x", expand=True)
     status = tk.StringVar(win, value=warning or "Choose profiles and run a comparison.")
@@ -83,7 +85,13 @@ def show_profile_comparison(app, parent):
     result = None
     custom_text = EXAMPLE
 
+    def retire_report():
+        report = getattr(win, "_tracking_report", None)
+        if report is not None and report.winfo_exists():
+            report.destroy()
+
     def retire_replay():
+        retire_report()
         replay = getattr(win, "_trajectory_replay", None)
         if replay is not None and replay.winfo_exists():
             replay.destroy()
@@ -91,6 +99,8 @@ def show_profile_comparison(app, parent):
     def render():
         replay_button.configure(state="normal" if result is not None else "disabled")
         page_field.configure(state="normal" if recipe.get() in PROBE_RECIPES else "disabled")
+        all_pages_button.configure(state="normal" if recipe.get() in PROBE_RECIPES else "disabled")
+        report_button.configure(state="normal" if result is not None else "disabled")
         for row in table.get_children():
             table.delete(row)
         if result is None:
@@ -145,6 +155,20 @@ def show_profile_comparison(app, parent):
             if notes:
                 status.set(status.get() + "\nNo witness or unavailable: " + ", ".join(notes))
         render()
+
+    def report_all():
+        if (getattr(app, "_closing", False) or app.system_key.get() != system
+                or recipe.get() not in PROBE_RECIPES):
+            return
+        retire_report()
+        try:
+            from anything_plays.ui_tracking_diagnostic_report import show_tracking_report
+            pages = compare_probe_pages(model(a.get()), model(b.get()), PROBE_RECIPES.index(recipe.get()))
+            show_tracking_report(win, pages, system)
+        except (OSError, ValueError, KeyError, TypeError, tk.TclError):
+            status.set("Diagnostic report unavailable. Check the selected presets.")
+
+    all_pages_button.configure(command=report_all)
 
     def invalidate(*_args):
         nonlocal result
@@ -227,6 +251,12 @@ def show_profile_comparison(app, parent):
             show_trajectory_replay(win, result)
     replay_button = ttk.Button(footer, text="Replay", command=replay, state="disabled")
     replay_button.pack(side="left", padx=4)
+    def report_current():
+        if result is not None:
+            from anything_plays.ui_tracking_diagnostic_report import show_tracking_report
+            show_tracking_report(win, (result,), system)
+    report_button = ttk.Button(footer, text="Report", command=report_current, state="disabled")
+    report_button.pack(side="left", padx=4)
     ttk.Checkbutton(footer, text="Differences only", variable=differences_only,
                     command=render).pack(side="left", padx=10)
     ttk.Button(footer, text="Close", command=win.destroy).pack(side="right")

@@ -77,6 +77,10 @@ def compare_profiles(left, right, recipe, *, custom_text=None, probe_page=1):
         sequence = plan.sequence(probe_page) if plan.pages else (("Idle", (None, None)),)
     else:
         sequence = recipe_positions(recipe)
+    return _compare_sequence(left, right, sequence, plan, probe_page)
+
+
+def _compare_sequence(left, right, sequence, plan, probe_page):
     if len(sequence) > MAX_STEPS:
         raise ValueError("Comparison exceeds its observation bound.")
     a = ControlPlayground(left.system, left.profile, embedded=left.embedded)
@@ -85,3 +89,14 @@ def compare_profiles(left, right, recipe, *, custom_text=None, probe_page=1):
         ComparisonRow(phase, points, a.step(*points), b.step(*points))
         for phase, points in sequence
     ), plan, probe_page)
+
+
+def compare_probe_pages(left, right, color):
+    """Compute one plan and run each page with independent confirmation gates."""
+    plan = plan_probes(left, right, color)
+    if plan.pages > 8:
+        raise ValueError("Probe plan exceeds the report page limit.")
+    if not plan.pages:
+        return (_compare_sequence(left, right, (("Idle", (None, None)),), plan, 1),)
+    return tuple(_compare_sequence(left, right, plan.sequence(page), plan, page)
+                 for page in range(1, plan.pages+1))
