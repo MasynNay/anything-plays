@@ -18,8 +18,8 @@ def show_save_catalog(parent, system, rom, *, ready):
     parent._backup_catalog = win
     win.title("Save Recovery Center · backup catalog")
     win.transient(parent)
-    win.geometry("690x490")
-    win.minsize(520, 400)
+    win.geometry("690x560")
+    win.minsize(520, 520)
     body = ttk.Frame(win, padding=12)
     body.pack(fill="both", expand=True)
     ttk.Label(body, text="Backup catalog", font=("TkDefaultFont", 15, "bold")).pack(anchor="w")
@@ -61,7 +61,7 @@ def show_save_catalog(parent, system, rom, *, ready):
         poll_id = None
         if closed or pending is None:
             return
-        kind, result_queue = pending
+        kind, label, result_queue = pending
         try:
             success, result = result_queue.get_nowait()
         except Empty:
@@ -89,7 +89,7 @@ def show_save_catalog(parent, system, rom, *, ready):
                             f"and {MAX_CATALOG_PACKETS} packets. Results are a partial list.")
             status.set(summary + " Select a packet to inspect.")
         else:
-            lines = [f"Checksum verified · {result.system.upper()} · {result.scope} · "
+            lines = [f"Packet: {label}", f"Checksum verified · {result.system.upper()} · {result.scope} · "
                      f"{result.size} save bytes.", f"Identity: {result.identity}."]
             for comparison in result.comparisons:
                 location = ("User save folder" if comparison.origin == "user" else "Beside ROM")
@@ -99,7 +99,7 @@ def show_save_catalog(parent, system, rom, *, ready):
             lines.append("No game-progress validation or authentication. No restore performed.")
             status.set("\n".join(lines))
 
-    def launch(kind, action):
+    def launch(kind, action, *, label=""):
         nonlocal pending, poll_id
         if pending is not None or closed or not allowed():
             status.set("Stop all emulator sessions and reopen if the library changed.")
@@ -111,7 +111,7 @@ def show_save_catalog(parent, system, rom, *, ready):
                 result_queue.put((True, action()))
             except Exception:
                 result_queue.put((False, None))
-        pending=(kind,result_queue)
+        pending=(kind,label,result_queue)
         choose_button.state(["disabled"])
         preview_button.state(["disabled"])
         status.set("Reading backup data… No files are changed.")
@@ -145,7 +145,7 @@ def show_save_catalog(parent, system, rom, *, ready):
             status.set("Select a backup packet first.")
             return
         packet = entries[selected[0]]
-        launch("preview",lambda:preview_backup(rom,system,packet))
+        launch("preview",lambda:preview_backup(rom,system,packet),label=packet.name)
 
     def destroyed(event):
         nonlocal closed, poll_id, pending
