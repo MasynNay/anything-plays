@@ -105,6 +105,12 @@ def _unique_keys(pairs):
 def verify_backup(path):
     """Verify packet format, payload length and SHA-256; never load into a core."""
     data = _read_stable(Path(path), MAX_SAVE_RAM_BYTES + MAX_HEADER + len(MAGIC) + 4)
+    header, _payload = _decode_packet(data)
+    return header
+
+
+def _decode_packet(data):
+    """Validate and decode one already bounded packet snapshot."""
     if not data.startswith(MAGIC) or len(data) < len(MAGIC)+4:
         raise ValueError("Unrecognized backup format.")
     start = len(MAGIC)+4
@@ -132,7 +138,7 @@ def verify_backup(path):
             raise ValueError("Invalid backup digest.")
     if hashlib.sha256(payload).hexdigest() != header["save_sha256"]:
         raise ValueError("Backup checksum mismatch.")
-    return header
+    return header, payload
 
 
 def create_backup(rom, system, origin, destination):
