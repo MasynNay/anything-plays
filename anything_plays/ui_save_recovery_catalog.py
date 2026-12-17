@@ -7,6 +7,7 @@ from tkinter import filedialog, ttk
 from anything_plays.save_recovery_catalog import (
     MAX_DIRECTORY_ENTRIES, MAX_CATALOG_PACKETS, scan_backups, preview_backup,
 )
+from anything_plays.save_restore import assess_restore
 
 
 def show_save_catalog(parent, system, rom, *, ready):
@@ -26,7 +27,7 @@ def show_save_catalog(parent, system, rom, *, ready):
     ttk.Label(body, text=rom.name, wraplength=470).pack(anchor="w", pady=4)
     ttk.Label(body, text="Choose a folder to list local backup files. Select one packet "
               "to verify its checksum and compare it to this game's ROM and offline saves. "
-              "No restore or deletion is available.", wraplength=470,
+              "Review restore readiness without changing any save. No restore or deletion is available yet.", wraplength=470,
               justify="left").pack(anchor="w", pady=4)
     table_frame = ttk.Frame(body)
     table_frame.pack(fill="both", expand=True, pady=4)
@@ -70,6 +71,7 @@ def show_save_catalog(parent, system, rom, *, ready):
         pending = None
         choose_button.state(["!disabled"])
         preview_button.state(["!disabled"])
+        readiness_button.state(["!disabled"])
         if not allowed():
             status.set("Game, library or emulator state changed. Result discarded. "
                        "Stop all emulators and reopen if the library changed.")
@@ -88,6 +90,10 @@ def show_save_catalog(parent, system, rom, *, ready):
                 summary += (f" Scan limited to {MAX_DIRECTORY_ENTRIES} folder entries "
                             f"and {MAX_CATALOG_PACKETS} packets. Results are a partial list.")
             status.set(summary + " Select a packet to inspect.")
+        elif kind == "readiness":
+            status.set(f"Packet: {label}\nRestore readiness: {result.status.upper()}.\n"
+                       f"{result.detail}\nRead-only assessment; no restore performed. "
+                       "Game-progress validity is not established.")
         else:
             lines = [f"Packet: {label}", f"Checksum verified · {result.system.upper()} · {result.scope} · "
                      f"{result.size} save bytes.", f"Identity: {result.identity}."]
@@ -114,6 +120,7 @@ def show_save_catalog(parent, system, rom, *, ready):
         pending=(kind,label,result_queue)
         choose_button.state(["disabled"])
         preview_button.state(["disabled"])
+        readiness_button.state(["disabled"])
         status.set("Reading backup data… No files are changed.")
         try:
             Thread(target=run,daemon=True).start()
@@ -136,7 +143,7 @@ def show_save_catalog(parent, system, rom, *, ready):
             table.delete(item)
         launch("scan",lambda:scan_backups(directory))
 
-    def preview():
+    def selected_action(kind, action):
         if pending is not None or not allowed():
             status.set("Stop all emulator sessions and reopen if the library changed.")
             return
@@ -145,7 +152,13 @@ def show_save_catalog(parent, system, rom, *, ready):
             status.set("Select a backup packet first.")
             return
         packet = entries[selected[0]]
-        launch("preview",lambda:preview_backup(rom,system,packet),label=packet.name)
+        launch(kind,lambda:action(rom,system,packet),label=packet.name)
+
+    def preview():
+        selected_action("preview",preview_backup)
+
+    def readiness():
+        selected_action("readiness",assess_restore)
 
     def destroyed(event):
         nonlocal closed, poll_id, pending
@@ -160,6 +173,8 @@ def show_save_catalog(parent, system, rom, *, ready):
     choose_button.pack(side="left")
     preview_button = ttk.Button(controls,text="Compare selected…",command=preview)
     preview_button.pack(side="left",padx=4)
+    readiness_button = ttk.Button(controls,text="Restore readiness…",command=readiness)
+    readiness_button.pack(side="left",padx=4)
     ttk.Button(controls,text="Close",command=win.destroy).pack(side="right")
     win.bind("<Destroy>",destroyed,add="+")
     win.bind("<Escape>",lambda _event:win.destroy())
