@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from anything_plays import save_recovery as recovery
 from anything_plays import save_restore as restore
@@ -162,10 +162,10 @@ class RestoreTests(unittest.TestCase):
 
     def test_guard_loss_after_rollback_retains_it_and_no_publish(self):
         plan=self.plan()
-        with patch("anything_plays.save_restore._require_ready",
-                   side_effect=[None,None,ValueError("guard lost")]):
-            with self.assertRaises(ValueError):
-                self.apply(plan)
+        ready=Mock(side_effect=[True,True,False])
+        with self.assertRaises(ValueError):
+            self.apply(plan,ready=ready)
+        self.assertEqual(ready.call_count,3)
         self.assertEqual(recovery.verify_backup(self.rollback)["save_sha256"],plan.target.digest)
         self.unchanged()
 
@@ -234,6 +234,37 @@ class RestoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.apply(plan)
         self.unchanged()
+
+    def test_target_changed_after_rollback_preserves_newer_save(self):
+        plan=self.plan()
+        original=restore._recheck
+        calls=0
+        def recheck(p):
+            nonlocal calls
+            calls+=1
+            if calls==2:
+                self.target.write_bytes(b"changed")
+            return original(p)
+        with patch.object(restore,"_recheck",side_effect=recheck):
+            with self.assertRaises(ValueError):
+                self.apply(plan)
+        self.assertEqual(self.target.read_bytes(),b"changed")
+        self.assertEqual(recovery.verify_backup(self.rollback)["save_sha256"],plan.target.digest)
+        self.assertEqual(list(self.root.glob(".ap-restore-*.tmp")),[])
+
+    def test_private_candidate_change_invalidates_review(self):
+        self.user.parent.mkdir()
+        self.user.write_bytes(b"private")
+        packet=self.root/"private.apsave"
+        with patch.object(recovery,"private_candidate_scope",return_value="3.3.1-candidate"):
+            recovery.create_backup(self.rom,"gba","user",packet)
+            self.user.write_bytes(b"changed")
+            plan=restore.assess_restore(self.rom,"gba",packet).plan
+        with patch.object(recovery,"private_candidate_scope",return_value="3.3-candidate"):
+            with self.assertRaises(ValueError):
+                self.apply(plan)
+        self.assertEqual(self.user.read_bytes(),b"changed")
+        self.assertFalse(self.rollback.exists())
 
     def test_post_publish_readback_failure_reports_uncertainty_not_rollback(self):
         plan=self.plan()
