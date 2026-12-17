@@ -4,6 +4,7 @@ from tkinter import ttk, filedialog, messagebox
 
 from anything_plays.save_recovery import inspect_saves, create_backup, verify_backup, EXTENSION
 from anything_plays.ui_library import native_worker_alive
+from anything_plays.ui_save_recovery_catalog import show_save_catalog
 
 
 def offline(app):
@@ -110,12 +111,21 @@ def show_save_recovery(app, parent, system, rom, *, current):
             status.set(f"Checksum verified · {info['system'].upper()} · {info['bytes']} bytes. "
                        "This does not verify compatibility with the selected ROM or valid game progress.")
 
+    def catalog():
+        if not current() or not offline(app):
+            status.set("Stop all emulator sessions and reopen if the library changed.")
+            return
+        show_save_catalog(win,system,rom,ready=lambda:current() and offline(app))
+
     controls=ttk.Frame(body)
     controls.pack(fill="x")
     ttk.Button(controls,text="Refresh",command=refresh).pack(side="left")
     ttk.Button(controls,text="Back up selected…",command=backup).pack(side="left",padx=4)
     ttk.Button(controls,text="Verify backup…",command=verify).pack(side="left",padx=4)
-    ttk.Button(controls,text="Close",command=win.destroy).pack(side="right")
+    more=ttk.Frame(body)
+    more.pack(fill="x",pady=(5,0))
+    ttk.Button(more,text="Browse backups…",command=catalog).pack(side="left")
+    ttk.Button(more,text="Close",command=win.destroy).pack(side="right")
     win.bind("<Escape>",lambda _event:win.destroy())
     refresh()
     return win
