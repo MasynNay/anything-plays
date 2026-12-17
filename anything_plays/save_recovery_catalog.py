@@ -55,8 +55,9 @@ def scan_backups(directory):
     or create directories. Limit all entries, including unrelated files.
     Results are a sorted subset of the directory when a limit is hit.
     """
-    path = Path(directory)
-    if path.is_symlink() or not path.is_dir():
+    path = Path(os.path.abspath(directory))
+    before = path.lstat()
+    if not stat.S_ISDIR(before.st_mode) or path.is_symlink():
         raise ValueError("Choose a regular backup directory.")
     entries = []
     examined = rejected = 0
@@ -83,7 +84,9 @@ def scan_backups(directory):
                 break
             entries.append(CatalogEntry(path / item.name, info.st_size))
     # Detect observable substitution of the selected directory itself.
-    if path.is_symlink() or not path.is_dir():
+    after = path.lstat()
+    if (not stat.S_ISDIR(after.st_mode) or path.is_symlink()
+            or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino)):
         raise ValueError("Backup directory changed during scan.")
     return Catalog(tuple(sorted(entries, key=lambda x: (x.path.name.casefold(),
                                                        x.path.name))),
