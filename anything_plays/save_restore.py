@@ -93,12 +93,14 @@ def _prepare(rom,system,packet):
     rom_path=recovery._rom_path(rom,system)
     packet_id,raw=_snapshot(packet,PACKET_LIMIT)
     header,incoming=recovery._decode_packet(raw)
+    del raw
     scope=recovery.private_candidate_scope() or "stable"
     if header["system"] != system:
         return Assessment("blocked","Backup is for a different console."),None
     if header["scope"] != ("stable" if scope == "stable" else "private"):
         return Assessment("blocked","Backup belongs to a different build scope."),None
-    rom_id,_rom_data=_snapshot(rom_path,recovery.MAX_ROM_BYTES)
+    rom_id,rom_data=_snapshot(rom_path,recovery.MAX_ROM_BYTES)
+    del rom_data
     if rom_id.digest != header["rom_sha256"]:
         return Assessment("blocked","Selected ROM bytes do not match the backup."),None
     paths=recovery._paths(rom_path,system)
@@ -166,14 +168,15 @@ def execute_reviewed_restore(plan,rollback_path,*,ready):
     _require_ready(ready)
     incoming=_recheck(plan)
     rollback=_absolute(rollback_path)
-    # A new packet must be durable and agree with the original target bytes
+    # A new packet must be flushed, verified and agree with original bytes
     # before any staged candidate can replace the old save.
     _require_ready(ready)
     info=recovery.create_backup(plan.rom.path,plan.system,plan.origin,rollback)
     if not _rollback_matches(plan,info):
         raise ValueError("Rollback packet does not match the reviewed save; no publication.")
     rollback_id,raw=_snapshot(rollback,PACKET_LIMIT)
-    verified,_payload=recovery._decode_packet(raw)
+    verified,rollback_payload=recovery._decode_packet(raw)
+    del raw,rollback_payload
     if not _rollback_matches(plan,verified):
         raise ValueError("Rollback verification failed; no publication.")
     _require_ready(ready)
@@ -192,11 +195,13 @@ def execute_reviewed_restore(plan,rollback_path,*,ready):
             stream.write(incoming)
             stream.flush()
             os.fsync(stream.fileno())
-        staged_id,_staged=_snapshot(temporary,recovery.MAX_SAVE_RAM_BYTES)
+        staged_id,staged_bytes=_snapshot(temporary,recovery.MAX_SAVE_RAM_BYTES)
+        del staged_bytes
         if staged_id.digest != plan.incoming_digest or staged_id.size != plan.target.size:
             raise ValueError("Staged save failed verification.")
         _recheck(plan)
-        current_rollback,_raw=_snapshot(rollback,PACKET_LIMIT)
+        current_rollback,rollback_bytes=_snapshot(rollback,PACKET_LIMIT)
+        del rollback_bytes
         if current_rollback != rollback_id:
             raise ValueError("Rollback changed before publication.")
         _require_ready(ready)
