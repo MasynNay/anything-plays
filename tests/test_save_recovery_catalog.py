@@ -224,6 +224,15 @@ class CatalogTkTests(unittest.TestCase):
                 wait_for(lambda:"matching ROM bytes and scope" in status())
                 self.assertIn("Beside ROM: same bytes",status())
                 self.assertIn("test.apsave",status())
+                readiness=buttons["Restore readiness…"]
+                readiness.invoke()
+                wait_for(lambda:"Restore readiness: UNCHANGED" in status())
+                rom.with_suffix(".sav").write_bytes(b"changed!")
+                readiness.invoke()
+                wait_for(lambda:"Restore readiness: ELIGIBLE" in status())
+                self.assertIn("verified rollback required",status())
+                self.assertEqual(rom.with_suffix(".sav").read_bytes(),b"changed!")
+                rom.with_suffix(".sav").write_bytes(b"progress")
                 began=threading.Event()
                 release=threading.Event()
                 actual=ui.preview_backup
