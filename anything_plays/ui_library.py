@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageTk
 from anything_plays.systems import SYSTEMS
+from anything_plays.restore_session import lifecycle_action
 from anything_plays.cartridge_art import cartridge_image, cartridge_font
 from anything_plays.rom_library import scan_rom_directory, find_cover_art
 from anything_plays.rom_shelf import select_rom_page, ROM_PAGE_SIZE, ROM_SORT_MODES
@@ -74,6 +75,7 @@ class LibraryMixin:
     def read_rom_directory(self):
         return self.read_rom_directories().get('gba', '')
 
+    @lifecycle_action
     def set_rom_directory(self):
         initial = self.rom_directory
         if not initial or not Path(initial).is_dir():
@@ -240,6 +242,7 @@ class LibraryMixin:
         self.shelf_velocity *= .88
         self.shelf_momentum_job = self.root.after(16, self.shelf_coast)
 
+    @lifecycle_action
     def clear_rom_directory(self):
         """Recover from an oversized or incorrect directory without editing JSON."""
         self.rom_directory = ""
@@ -379,6 +382,7 @@ class LibraryMixin:
             return
         self._render_rom_batch(page.games, 0, self._rom_render_generation)
 
+    @lifecycle_action
     def populate_inline_library(self):
         """Scan on a worker; never block Tk on a large or disconnected directory."""
         previous = getattr(self, "_rom_scan_cancel", None)
@@ -562,6 +566,7 @@ class LibraryMixin:
         self.library_strip.pack_forget()
         self.playing_info.pack(fill='x')
 
+    @lifecycle_action
     def retry_current_rom(self):
         """Recover a failed/stalled native emulator without restarting the UI."""
         # In the 3.2 preview, the native worker may still remember a ROM
@@ -581,6 +586,7 @@ class LibraryMixin:
             return
         self.start_rom(str(path))
 
+    @lifecycle_action
     def unload_rom(self):
         """Retire the native game even when optional input cleanup breaks.
 
@@ -638,6 +644,7 @@ class LibraryMixin:
         self.show_library()
         return True
 
+    @lifecycle_action
     def start_rom(self, path):
         # Never open a native core while a verified core-pack transaction is
         # staging or switching its active manifest pointer.
@@ -837,6 +844,7 @@ class LibraryMixin:
             self.show_playing_info()
             messagebox.showerror('ROM', detail, parent=self.root)
 
+    @lifecycle_action
     def load_rom(self):
         system = SYSTEMS[self.system_key.get()]
         path = filedialog.askopenfilename(filetypes=[(system.title + ' ROMs', ' '.join('*' + ext for ext in system.extensions))])

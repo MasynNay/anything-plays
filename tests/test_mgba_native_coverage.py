@@ -6,6 +6,7 @@ Ordinary unit tests skip this external-binary check.
 
 import ctypes as C
 import os
+import sys
 from pathlib import Path
 import tempfile
 import time
@@ -196,6 +197,65 @@ class RealMGBASupport(unittest.TestCase):
                         save_file.read_bytes(), changed,
                         "A clean second start/shutdown modified unchanged progress",
                     )
+
+
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux restore rollout")
+    def test_reviewed_restore_and_undo_reach_live_mgba_sram(self):
+        """Read restored bytes on the emulation thread after real core load."""
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from anything_plays.libretro_save import SaveRAM
+        from anything_plays.restore_session import RestoreGate
+        from anything_plays.restore_review import prepare_review, commit_review
+        from anything_plays.save_recovery import create_backup, verify_backup
+
+        def cold_load(rom, system, expected):
+            observed = []
+            original = SaveRAM.restore
+            def read_sram(save):
+                result = original(save)
+                pointer, size = save._memory()
+                if pointer and size == 8192:
+                    observed.append(C.string_at(pointer, size))
+                return result
+            emulator = Emulator()
+            emulator.system = system
+            emulator.core_path = find_core(system)
+            with patch.object(SaveRAM, "restore", read_sram):
+                emulator.start(rom)
+                try:
+                    deadline = time.monotonic() + 6
+                    while not emulator.running and not emulator.error and time.monotonic() < deadline:
+                        time.sleep(.02)
+                    self.assertTrue(emulator.running, emulator.error)
+                    self.assertEqual(observed, [expected])
+                finally:
+                    self.assertTrue(emulator.stop())
+            self.assertIsNone(emulator.error)
+
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"XDG_DATA_HOME": temp}):
+            for system in ("gb", "gbc"):
+                with self.subTest(system=system):
+                    rom = Path(temp) / f"restore-{system}.{system}"
+                    rom.write_bytes(_make_test_rom(system, with_battery=True))
+                    save = rom.with_suffix(".sav")
+                    before, after = b"C" * 8192, bytes(range(256)) * 32
+                    save.write_bytes(after)
+                    packet = Path(temp) / f"{system}.apsave"
+                    create_backup(rom, system, "adjacent", packet)
+                    save.write_bytes(before)
+                    gate = RestoreGate()
+                    app = SimpleNamespace(_restore_gate=gate, _closing=False, emu=Emulator())
+                    for expected in (after, before):
+                        review = prepare_review(rom, system, packet)
+                        lease = gate.acquire(app, gate.epoch)
+                        self.assertIsNotNone(lease)
+                        self.assertEqual(commit_review(review, lease).status, "published_verified")
+                        packet = review.rollback
+                        self.assertEqual(verify_backup(packet)["save_sha256"], review.plan.target.digest)
+                        cold_load(rom, system, expected)
+                        self.assertEqual(save.read_bytes(), expected)
 
 
 if __name__ == "__main__":

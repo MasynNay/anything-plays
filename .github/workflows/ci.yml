@@ -54,6 +54,7 @@ jobs:
           xvfb-run -a python -m unittest discover -s tests -p 'test_save_recovery.py' -v
           xvfb-run -a python -m unittest discover -s tests -p 'test_save_recovery_catalog.py' -v
           xvfb-run -a python -m unittest discover -s tests -p 'test_save_restore.py' -v
+          xvfb-run -a python -m unittest discover -s tests -p 'test_restore_session.py' -v
       - name: Headless GUI smoke test
         run: PYTHONPATH=. xvfb-run -a python tests/smoke_gui.py
       - name: 3.2 integrated setup GUI smoke (no devices or ROMs)
