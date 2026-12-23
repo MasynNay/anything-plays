@@ -12,6 +12,12 @@ from anything_plays.save_restore import (
 from anything_plays.save_recovery import MAX_ROM_BYTES
 
 
+# Plain battery-backed RAM only. Clock, rumble, flash and other layouts
+# need separate acceptance. The header and exact save byte count must agree.
+BATTERY_TYPES = {0x03: "MBC1", 0x13: "MBC3", 0x1B: "MBC5"}
+RAM_BYTES = {2: 8192, 3: 32768}
+
+
 @dataclass(frozen=True)
 class Review:
     plan: RestorePlan
@@ -24,17 +30,19 @@ def _supported(plan):
     identity, rom = _snapshot(plan.rom.path, MAX_ROM_BYTES)
     if identity != plan.rom:
         raise ValueError("The ROM changed. Start a new review.")
-    if (len(rom) < 0x150 or rom[0x147] != 3 or rom[0x149] != 2
+    if (len(rom) < 0x150 or rom[0x147] not in BATTERY_TYPES
             or (-(sum(rom[0x134:0x14D]) + 25) & 255) != rom[0x14D]
-            or plan.target.size != 8192):
-        raise ValueError("Restore requires an MBC1 battery cartridge with an 8 KiB save.")
+            or RAM_BYTES.get(rom[0x149]) != plan.target.size):
+        raise ValueError("Restore requires a matching 8 or 32 KiB MBC1, MBC3 (no clock) or MBC5 battery save.")
     target = plan.target.path
     info = target.lstat()
     if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
             or info.st_uid != os.geteuid() or not info.st_mode & stat.S_IWUSR
             or info.st_mode & 0o7000 or os.listxattr(target, follow_symlinks=False)):
         raise ValueError("This save has unsupported permissions or extended attributes.")
-    if target.parent.resolve(strict=True).stat().st_gid != info.st_gid and info.st_gid != os.getegid():
+    parent = target.parent.resolve(strict=True).stat()
+    expected_group = parent.st_gid if parent.st_mode & stat.S_ISGID else os.getegid()
+    if expected_group != info.st_gid:
         raise ValueError("Restore cannot preserve this save's group.")
     if plan.packet.path.suffix.lower() != ".apsave":
         raise ValueError("Choose a cartridge backup packet.")
@@ -52,17 +60,35 @@ def prepare_review(rom, system, packet):
     return Review(plan, rollback)
 
 
+def prepare_undo(previous):
+    """Tie the shortcut to both sides of the last verified replacement."""
+    before = previous.plan
+    undo = prepare_review(before.rom.path, before.system, previous.rollback)
+    now = undo.plan
+    if (now.rom != before.rom or now.scope != before.scope
+            or now.target.path != before.target.path or now.target.parent != before.target.parent
+            or now.target.digest != before.incoming_digest
+            or now.incoming_digest != before.target.digest):
+        raise ValueError("Save or rollback changed. Compare files before restoring.")
+    return undo
+
+
+def run_reserved(review, lease):
+    """Caller holds the reservation through any required UI notification."""
+    if not lease.ready():
+        raise ValueError("The offline reservation expired.")
+    plan = review.plan
+    if (review.rollback.parent != plan.packet.parent[0]
+            or not review.rollback.name.startswith("rollback-")
+            or review.rollback.suffix != ".apsave"):
+        raise ValueError("Unexpected rollback destination.")
+    _supported(plan)
+    return execute_reviewed_restore(plan, review.rollback, ready=lease.ready)
+
+
 def commit_review(review, lease):
-    """Use the same reviewed paths throughout. Always retire the reservation."""
+    """Synchronous entry point with no outstanding UI event."""
     try:
-        if not lease.ready():
-            raise ValueError("The offline reservation expired.")
-        plan = review.plan
-        if (review.rollback.parent != plan.packet.parent[0]
-                or not review.rollback.name.startswith("rollback-")
-                or review.rollback.suffix != ".apsave"):
-            raise ValueError("Unexpected rollback destination.")
-        _supported(plan)
-        return execute_reviewed_restore(plan, review.rollback, ready=lease.ready)
+        return run_reserved(review, lease)
     finally:
         lease.release()

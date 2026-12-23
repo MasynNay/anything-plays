@@ -4,7 +4,7 @@ from threading import Thread
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from anything_plays.restore_review import commit_review
+from anything_plays.restore_review import run_reserved
 
 
 def _display(path):
@@ -79,13 +79,14 @@ def start_restore(app, review, epoch, report):
         return False
     results = Queue(maxsize=1)
     def worker():
+        result = None
         try:
-            result = commit_review(review, lease)
+            result = run_reserved(review, lease)
         except Exception:
-            result = None
+            # Never render a raw filesystem or native exception in the UI.
+            pass
         finally:
-            lease.release()
-        results.put(result)
+            results.put(result)
 
     def finish():
         try:
@@ -93,24 +94,34 @@ def start_restore(app, review, epoch, report):
         except Empty:
             app.root.after(50, finish)
             return
-        if result is None:
-            summary = "Restore stopped. Verify the save and any rollback copy before playing."
-        elif result.status == "published_verified":
-            summary = "Save restored and verified. Use the rollback copy to undo this change."
-        else:
-            summary = "Save replaced, but verification was incomplete. Check the rollback copy before playing."
-        app.game_status.set(summary)
-        report(summary)
-        notify = messagebox.showinfo if result and result.status == "published_verified" else messagebox.showwarning
-        notify("Save Recovery Center", summary + "\n\nRollback location\n" +
-               _display(review.rollback), parent=app.root)
+        try:
+            verified = result is not None and result.status == "published_verified"
+            if result is None:
+                summary = "Restore stopped. Verify the save and any rollback copy before playing."
+            elif verified:
+                summary = "Save restored and verified. Keep the rollback copy to undo this change."
+            else:
+                summary = "Save replaced, but verification was incomplete. Check the rollback copy before playing."
+            app.game_status.set(summary)
+            report(summary, review if verified else None)
+            notify = messagebox.showinfo if verified else messagebox.showwarning
+            notify("Save Recovery Center", summary + "\n\nRollback location\n" +
+                   _display(review.rollback), parent=app.root)
+        finally:
+            lease.release()
 
+    # Schedule on the root before starting the worker. Destroying the
+    # originating catalog must never leave the application locked.
+    thread = None
+    job = None
     try:
         thread = Thread(target=worker, daemon=False, name="save-restore")
+        job = app.root.after(50, finish)
         thread.start()
     except Exception:
-        if "thread" not in locals() or thread.ident is None:
+        if thread is None or thread.ident is None:
             lease.release()
+            if job is not None:
+                app.root.after_cancel(job)
             return False
-    app.root.after(50, finish)
     return True

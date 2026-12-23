@@ -8,7 +8,7 @@ from anything_plays.save_recovery_catalog import (
     MAX_DIRECTORY_ENTRIES, MAX_CATALOG_PACKETS, scan_backups, preview_backup,
 )
 from anything_plays.save_restore import assess_restore
-from anything_plays.restore_review import prepare_review
+from anything_plays.restore_review import prepare_review, prepare_undo
 from anything_plays.ui_restore_review import confirm_restore, start_restore
 
 
@@ -29,7 +29,7 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
     ttk.Label(body, text=rom.name, wraplength=470).pack(anchor="w", pady=4)
     ttk.Label(body, text="Choose a folder to list local backup files. Select one packet "
               "to verify its checksum and compare it to this game's ROM and offline saves. "
-              "Restore is limited to stable Linux GB/GBC MBC1 battery saves (8 KiB).", wraplength=470,
+              "Linux GB/GBC restore supports 8 or 32 KiB MBC1, MBC3 (no clock) and MBC5 battery saves.", wraplength=470,
               justify="left").pack(anchor="w", pady=4)
     table_frame = ttk.Frame(body)
     table_frame.pack(fill="both", expand=True, pady=4)
@@ -56,19 +56,27 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
     reviewing = False
     review_epoch = None
     review_packet = None
+    last_restore = None
+    undoing = False
 
     def controls_enabled(enabled):
         for button in (choose_button, preview_button, readiness_button, restore_button):
             button.state(["!disabled" if enabled else "disabled"])
 
-    def report(message):
-        nonlocal reviewing
+        undo_button.state(["!disabled" if enabled and last_restore is not None else "disabled"])
+
+    def report(message, completed=None):
+        nonlocal reviewing, last_restore
+        if completed is not None:
+            last_restore = completed
         reviewing = False
         if not closed:
             controls_enabled(True)
             status.set(message)
 
     def still_selected():
+        if undoing:
+            return last_restore is not None and review_packet == last_restore.rollback
         ids = table.selection()
         return bool(ids and entries.get(ids[0]) == review_packet)
 
@@ -207,16 +215,29 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
     def readiness():
         selected_action("readiness",assess_restore)
 
-    def restore():
-        nonlocal review_epoch, review_packet
+    def restore(*, undo=False):
+        nonlocal review_epoch, review_packet, undoing
         if reviewing or pending is not None or not allowed():
             status.set("Unload the game before reviewing a restore.")
+            return
+        undoing = undo
+        review_epoch = app._restore_gate.epoch
+        if undo:
+            previous = last_restore
+            if previous is None:
+                return
+            review_packet = previous.rollback
+            def undo_action():
+                try:
+                    return prepare_undo(previous)
+                except ValueError as error:
+                    return str(error)
+            launch("restore", undo_action, label=review_packet.name)
             return
         selected = table.selection()
         if not selected or selected[0] not in entries:
             status.set("Select a backup packet first.")
             return
-        review_epoch = app._restore_gate.epoch
         review_packet = entries[selected[0]]
         def review_action(rom, system, packet):
             try:
@@ -243,8 +264,11 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
     more = ttk.Frame(body)
     more.pack(fill="x", pady=(5, 0))
     restore_button = ttk.Button(more, text="Review and restore…", command=restore)
+    undo_button = ttk.Button(more, text="Review undo…", command=lambda: restore(undo=True),
+                             state="disabled")
     if getattr(app, "_restore_gate", None) is not None:
         restore_button.pack(side="left")
+        undo_button.pack(side="left", padx=4)
     ttk.Button(more,text="Close",command=win.destroy).pack(side="right")
     win.bind("<Destroy>",destroyed,add="+")
     win.bind("<Escape>",lambda _event:win.destroy())

@@ -17,7 +17,7 @@ from anything_plays.gba_emulator import Emulator
 from anything_plays.libretro_abi import CoreInfo
 
 
-def _make_test_rom(system, with_battery=False):
+def _make_test_rom(system, with_battery=False, *, cartridge=3, ram_code=2):
     """Create a tiny homebrew GB cartridge that executes an idle loop."""
     payload = bytearray(32768)
     # NOP; JP $0150 at cartridge entry, then JR -2 forever.
@@ -26,9 +26,9 @@ def _make_test_rom(system, with_battery=False):
     payload[0x104:0x108] = bytes((0xCE, 0xED, 0x66, 0x66))
     payload[0x134:0x141] = b"ANYTHINGPLAYS"
     payload[0x143] = 0x80 if system == "gbc" else 0x00
-    payload[0x147] = 0x03 if with_battery else 0x00  # MBC1+RAM+BATTERY or ROM-only
+    payload[0x147] = cartridge if with_battery else 0x00
     payload[0x148] = 0x00  # 32 KiB ROM
-    payload[0x149] = 0x02 if with_battery else 0x00  # 8 KiB RAM
+    payload[0x149] = ram_code if with_battery else 0x00
     checksum = 0
     for address in range(0x134, 0x14D):
         checksum = (checksum - payload[address] - 1) & 0xFF
@@ -216,7 +216,7 @@ class RealMGBASupport(unittest.TestCase):
             def read_sram(save):
                 result = original(save)
                 pointer, size = save._memory()
-                if pointer and size == 8192:
+                if pointer and size == len(expected):
                     observed.append(C.string_at(pointer, size))
                 return result
             emulator = Emulator()
@@ -235,14 +235,21 @@ class RealMGBASupport(unittest.TestCase):
             self.assertIsNone(emulator.error)
 
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"XDG_DATA_HOME": temp}):
-            for system in ("gb", "gbc"):
-                with self.subTest(system=system):
-                    rom = Path(temp) / f"restore-{system}.{system}"
-                    rom.write_bytes(_make_test_rom(system, with_battery=True))
+            from itertools import product
+            # Keep expectations independent of the production allowlist.
+            cases = product(("gb", "gbc"), (0x03, 0x13, 0x1B), ((2, 8192), (3, 32768)))
+            for system, cartridge, (ram_code, length) in cases:
+                with self.subTest(system=system, cartridge=cartridge, length=length):
+                    name = f"restore-{system}-{cartridge}-{length}"
+                    rom = Path(temp) / f"{name}.{system}"
+                    rom.write_bytes(_make_test_rom(system, with_battery=True,
+                                                   cartridge=cartridge, ram_code=ram_code))
                     save = rom.with_suffix(".sav")
-                    before, after = b"C" * 8192, bytes(range(256)) * 32
+                    before = b"C" * length
+                    # Different byte patterns per 8 KiB bank detect truncation and mirroring.
+                    after = b"".join(bytes([bank + 1]) * 8192 for bank in range(length // 8192))
                     save.write_bytes(after)
-                    packet = Path(temp) / f"{system}.apsave"
+                    packet = Path(temp) / f"{name}.apsave"
                     create_backup(rom, system, "adjacent", packet)
                     save.write_bytes(before)
                     gate = RestoreGate()

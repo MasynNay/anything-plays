@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 
 from anything_plays.libretro_save import SaveRAM
 from anything_plays.restore_session import RestoreGate, lifecycle_action
-from anything_plays.restore_review import prepare_review, commit_review
+from anything_plays.restore_review import prepare_review, prepare_undo, commit_review, run_reserved
 from anything_plays.save_recovery import create_backup, verify_backup
 from anything_plays import save_restore
 
@@ -204,6 +204,22 @@ class ReviewTests(Fixture, unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "MBC1"):
             self.review()
 
+    def test_cartridge_header_and_save_size_must_agree(self):
+        for cartridge, ram_code in ((0x10, 2), (0x1E, 2), (0x03, 3), (0x13, 0), (0x1B, 4)):
+            with self.subTest(cartridge=cartridge, ram_code=ram_code):
+                data = bytearray(self.rom.read_bytes())
+                data[0x147], data[0x149] = cartridge, ram_code
+                data[0x14D] = (-sum(data[0x134:0x14D]) - 25) & 255
+                self.rom.write_bytes(data)
+                self.save.write_bytes(self.incoming)
+                self.packet.unlink()
+                create_backup(self.rom, "gb", "adjacent", self.packet)
+                self.save.write_bytes(self.current)
+                with self.assertRaisesRegex(ValueError, "MBC1"):
+                    self.review()
+                self.assertEqual(self.save.read_bytes(), self.current)
+        self.assertFalse(list(self.folder.glob("rollback-*")))
+
     def test_occupied_rollback_path_is_preserved(self):
         review = self.review()
         review.rollback.write_bytes(b"keep")
@@ -239,6 +255,24 @@ class ReviewTests(Fixture, unittest.TestCase):
         self.assertEqual(self.save.read_bytes(), b"D" * 8192)
         self.assertFalse(self.gate.active)
         self.assertFalse(review.rollback.exists())
+
+    def test_undo_rejects_progress_saved_since_restoration(self):
+        previous = self.review()
+        self.apply(previous)
+        self.save.write_bytes(b"N" * 8192)
+        with self.assertRaisesRegex(ValueError, "rollback changed"):
+            prepare_undo(previous)
+        self.assertEqual(self.save.read_bytes(), b"N" * 8192)
+
+    def test_undo_rejects_substituted_valid_packet(self):
+        previous = self.review()
+        self.apply(previous)
+        previous.rollback.unlink()
+        self.save.write_bytes(b"N" * 8192)
+        create_backup(self.rom, "gb", "adjacent", previous.rollback)
+        self.save.write_bytes(self.incoming)
+        with self.assertRaisesRegex(ValueError, "rollback changed"):
+            prepare_undo(previous)
 
     def test_start_failure_releases_lease(self):
         from anything_plays import ui_restore_review as ui
@@ -337,6 +371,34 @@ class TkRestoreTests(Fixture, unittest.TestCase):
         self.assertEqual(self.save.read_bytes(), self.current)
         self.assertEqual(list(self.folder.glob("rollback-*")), [])
 
+    def test_verified_undo_uses_separate_review_and_retains_both_packets(self):
+        from anything_plays import ui_save_recovery_catalog as ui
+        from anything_plays import ui_restore_review as runner
+        win, button = self.open_catalog()
+        undo = self.buttons(win)["Review undo…"]
+        self.assertTrue(undo.instate(["disabled"]))
+        held = []
+        def notified(*args, **kwargs):
+            held.append(self.gate.active)
+        with patch.object(ui, "confirm_restore", side_effect=[True, False, True]) as confirm, \
+                patch.object(runner.messagebox, "showinfo", side_effect=notified), \
+                patch.object(runner.messagebox, "showwarning") as warning:
+            button.invoke()
+            self.wait_for(lambda: len(held) == 1)
+            self.assertEqual(self.save.read_bytes(), self.incoming)
+            self.assertTrue(undo.instate(["!disabled"]))
+            undo.invoke()
+            self.wait_for(lambda: confirm.call_count == 2 and undo.instate(["!disabled"]))
+            self.assertEqual(self.save.read_bytes(), self.incoming)
+            self.assertEqual(len(list(self.folder.glob("rollback-*"))), 1)
+            undo.invoke()
+            self.wait_for(lambda: len(held) == 2)
+            self.assertEqual(self.save.read_bytes(), self.current)
+            self.assertEqual(len(list(self.folder.glob("rollback-*"))), 2)
+            self.assertEqual(held, [True, True])
+            self.assertFalse(self.gate.active)
+            warning.assert_not_called()
+
     def test_close_catalog_during_worker_keeps_lease_and_root_notification(self):
         from anything_plays import ui_save_recovery_catalog as ui
         from anything_plays import ui_restore_review as runner
@@ -346,9 +408,9 @@ class TkRestoreTests(Fixture, unittest.TestCase):
             began.set()
             if not release.wait(5):
                 raise RuntimeError("timeout")
-            return commit_review(review, lease)
+            return run_reserved(review, lease)
         with patch.object(ui, "confirm_restore", return_value=True), \
-                patch.object(runner, "commit_review", side_effect=paused), \
+                patch.object(runner, "run_reserved", side_effect=paused), \
                 patch.object(runner.messagebox, "showinfo") as notify, \
                 patch.object(runner.messagebox, "showwarning") as warning:
             button.invoke()
