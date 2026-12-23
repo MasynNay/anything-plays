@@ -20,6 +20,17 @@ from anything_plays.launch_error_messages import safe_launch_failure
 class ExternalBackendMixin:
     """3D software-video modes with optional developer GPU fallbacks."""
 
+    def uses_embedded_emulator(self, system=None):
+        """Choose in-panel video for each console; keep GPU fallback explicit."""
+        key = self.system_key.get() if system is None else system
+        if key in SYSTEMS and key not in ('n64', 'gamecube'):
+            return True
+        if key == 'n64':
+            return self.n64_embedded.get()
+        if key == 'gamecube':
+            return self.gamecube_embedded.get()
+        return False
+
     @lifecycle_action
     def _switch_3d_backend(self, system):
         """Select a 3D renderer without disturbing other console settings."""
