@@ -7,7 +7,7 @@ import sys
 from uuid import uuid4
 
 from anything_plays.save_restore import (
-    RestorePlan, _snapshot, assess_restore, execute_reviewed_restore,
+    Assessment, RestorePlan, _snapshot, assess_restore, execute_reviewed_restore,
 )
 from anything_plays.save_recovery import MAX_ROM_BYTES
 
@@ -48,12 +48,25 @@ def _supported(plan):
         raise ValueError("Choose a cartridge backup packet.")
 
 
-def prepare_review(rom, system, packet):
+def assess_review(rom, system, packet):
+    """Report the same platform and storage restrictions as the review action."""
     result = assess_restore(rom, system, packet)
+    if result.plan is None:
+        return result
+    try:
+        _supported(result.plan)
+    except ValueError as exc:
+        return Assessment("blocked", str(exc))
+    except OSError:
+        return Assessment("blocked", "The save or its file permissions could not be checked.")
+    return result
+
+
+def prepare_review(rom, system, packet):
+    result = assess_review(rom, system, packet)
     if result.plan is None:
         raise ValueError(result.detail)
     plan = result.plan
-    _supported(plan)
     # Rollback goes beside the selected packet. Never choose another folder
     # automatically or reuse a previous backup name.
     rollback = plan.packet.parent[0] / f"rollback-{uuid4().hex}.apsave"
@@ -83,7 +96,20 @@ def run_reserved(review, lease):
             or review.rollback.suffix != ".apsave"):
         raise ValueError("Unexpected rollback destination.")
     _supported(plan)
-    return execute_reviewed_restore(plan, review.rollback, ready=lease.ready)
+    # Lock the directory, which keeps its identity across a rename of the
+    # save. A second cooperating instance cannot publish a competing review.
+    # Other emulators and sync tools still need to be stopped separately.
+    import fcntl
+    directory, device, inode = plan.target.parent
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        info = os.fstat(fd)
+        if (info.st_dev, info.st_ino) != (device, inode):
+            raise ValueError("The save folder changed. Start a new review.")
+        return execute_reviewed_restore(plan, review.rollback, ready=lease.ready)
+    finally:
+        os.close(fd)
 
 
 def commit_review(review, lease):

@@ -7,8 +7,7 @@ from tkinter import filedialog, ttk
 from anything_plays.save_recovery_catalog import (
     MAX_DIRECTORY_ENTRIES, MAX_CATALOG_PACKETS, scan_backups, preview_backup,
 )
-from anything_plays.save_restore import assess_restore
-from anything_plays.restore_review import prepare_review, prepare_undo
+from anything_plays.restore_review import assess_review, prepare_review, prepare_undo
 from anything_plays.ui_restore_review import confirm_restore, start_restore
 
 
@@ -213,7 +212,7 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
         selected_action("preview",preview_backup)
 
     def readiness():
-        selected_action("readiness",assess_restore)
+        selected_action("readiness", assess_review)
 
     def restore(*, undo=False):
         nonlocal review_epoch, review_packet, undoing

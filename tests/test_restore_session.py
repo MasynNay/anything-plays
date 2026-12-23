@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 
 from anything_plays.libretro_save import SaveRAM
 from anything_plays.restore_session import RestoreGate, lifecycle_action
-from anything_plays.restore_review import prepare_review, prepare_undo, commit_review, run_reserved
+from anything_plays.restore_review import assess_review, prepare_review, prepare_undo, commit_review, run_reserved
 from anything_plays.save_recovery import create_backup, verify_backup
 from anything_plays import save_restore
 
@@ -184,6 +184,29 @@ class ReviewTests(Fixture, unittest.TestCase):
         self.assertTrue(undo.rollback.is_file())
         self.assertNotEqual(undo.rollback, review.rollback)
 
+    def test_second_reservation_cannot_overwrite_a_locked_directory(self):
+        import fcntl
+        review = self.review()
+        fd = os.open(self.folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(BlockingIOError):
+                self.apply(review)
+            self.assertFalse(review.rollback.exists())
+            self.assertFalse(self.gate.active)
+            self.assertEqual(self.save.read_bytes(), self.current)
+        finally:
+            os.close(fd)
+        self.assertEqual(self.apply(review).status, "published_verified")
+
+    def test_readiness_agrees_with_actual_platform_and_permissions(self):
+        self.assertEqual(assess_review(self.rom, "gb", self.packet).status, "eligible")
+        self.save.chmod(0o400)
+        result = assess_review(self.rom, "gb", self.packet)
+        self.assertEqual(result.status, "blocked")
+        self.assertIsNone(result.plan)
+        self.assertIn("permissions", result.detail)
+
     def test_read_only_target_is_never_replaced(self):
         self.save.chmod(0o400)
         with self.assertRaises(ValueError):
@@ -273,6 +296,20 @@ class ReviewTests(Fixture, unittest.TestCase):
         self.save.write_bytes(self.incoming)
         with self.assertRaisesRegex(ValueError, "rollback changed"):
             prepare_undo(previous)
+
+    def test_storage_errors_are_actionable_and_do_not_echo_exception_paths(self):
+        import errno
+        from anything_plays.ui_restore_review import _failure_summary
+        for error, expected in ((BlockingIOError("secret"), "busy"),
+                                (FileExistsError("secret"), "already in use"),
+                                (PermissionError("secret"), "Access denied"),
+                                (OSError(errno.ENOSPC, "secret"), "full"),
+                                (ValueError("secret"), "changed"),
+                                (RuntimeError("secret"), "Verify")):
+            with self.subTest(error=type(error).__name__):
+                summary = _failure_summary(error)
+                self.assertIn(expected, summary)
+                self.assertNotIn("secret", summary)
 
     def test_start_failure_releases_lease(self):
         from anything_plays import ui_restore_review as ui

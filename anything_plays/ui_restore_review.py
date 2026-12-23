@@ -1,4 +1,5 @@
 """Explicit, default-cancel review and root-owned completion for offline SRAM."""
+import errno
 from queue import Empty, Queue
 from threading import Thread
 import tkinter as tk
@@ -71,6 +72,21 @@ def confirm_restore(parent, review):
     return decision
 
 
+def _failure_summary(error):
+    """Use fixed messages so filesystem exceptions cannot leak private data."""
+    if isinstance(error, BlockingIOError):
+        return "The save folder is busy. Wait for the other operation to finish and review again."
+    if isinstance(error, FileExistsError):
+        return "The rollback filename is already in use. Start a new review to get a new filename."
+    if isinstance(error, PermissionError):
+        return "Access denied. Check whether you can write to the backup and save folders."
+    if isinstance(error, OSError) and error.errno == errno.ENOSPC:
+        return "Storage is full. Check free space in both folders before trying again."
+    if isinstance(error, (ValueError, FileNotFoundError)):
+        return "The reviewed files or session changed. Compare the backup and start a new review."
+    return "Restore stopped. Verify the save and any rollback copy before playing."
+
+
 def start_restore(app, review, epoch, report):
     """Take the lease on Tk. Close of a child window cannot release it."""
     gate = app._restore_gate
@@ -80,24 +96,24 @@ def start_restore(app, review, epoch, report):
     results = Queue(maxsize=1)
     def worker():
         result = None
+        reason = "Restore interrupted. Verify the save before playing."
         try:
             result = run_reserved(review, lease)
-        except Exception:
-            # Never render a raw filesystem or native exception in the UI.
-            pass
+        except Exception as error:
+            reason = _failure_summary(error)
         finally:
-            results.put(result)
+            results.put((result, reason))
 
     def finish():
         try:
-            result = results.get_nowait()
+            result, reason = results.get_nowait()
         except Empty:
             app.root.after(50, finish)
             return
         try:
             verified = result is not None and result.status == "published_verified"
             if result is None:
-                summary = "Restore stopped. Verify the save and any rollback copy before playing."
+                summary = reason
             elif verified:
                 summary = "Save restored and verified. Keep the rollback copy to undo this change."
             else:
@@ -105,7 +121,8 @@ def start_restore(app, review, epoch, report):
             app.game_status.set(summary)
             report(summary, review if verified else None)
             notify = messagebox.showinfo if verified else messagebox.showwarning
-            notify("Save Recovery Center", summary + "\n\nRollback location\n" +
+            location = "Planned rollback location" if result is None else "Rollback location"
+            notify("Save Recovery Center", summary + "\n\n" + location + "\n" +
                    _display(review.rollback), parent=app.root)
         finally:
             lease.release()
