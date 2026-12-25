@@ -1,0 +1,69 @@
+name: Publish Anything Plays recovery source preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-recovery-source-preview.yml']
+
+permissions: {}
+
+jobs:
+  release:
+    # Only the publication commit immediately after the reviewed source.
+    if: github.repository == 'MasynNay/anything-plays' && github.event.before == 'eb474dce2a3cfa8f7b58b51d028f3fc9cfa2f96e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: 'eb474dce2a3cfa8f7b58b51d028f3fc9cfa2f96e'
+      REVIEWED: 'ff3f3d4ff1d6936af59e205fb90cd918c14ec126'
+      CHECK_RUN: '51718021045'
+      TAG: v3.3.1-preview.1
+    steps:
+      - name: Verify the source, merged PR and completed regression and native checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$GITHUB_REF" = refs/heads/main
+          gh api "$repo/pulls/354" | jq -e --arg sha "$SOURCE" --arg head "$REVIEWED" \
+            '.merged == true and .base.ref == "main" and .merge_commit_sha == $sha and .head.sha == $head'
+          for revision in "$SOURCE" "$REVIEWED"; do
+            gh api "$repo/git/commits/$revision" | jq -e '.tree.sha == "e992bcaa96b97a5614f3c2a53362f1060b06c0ec"'
+          done
+          gh api "$repo/actions/runs/$CHECK_RUN" | jq -e --arg head "$REVIEWED" \
+            '.head_sha == $head and .name == "Source checks" and .event == "pull_request" and .conclusion == "success"'
+          gh api "$repo/actions/runs/$CHECK_RUN/jobs" | jq -e \
+            '[.jobs[] | select(.conclusion=="success") | .name] | contains(["test (3.12)", "test (3.13)", "native-mgba-compatibility"])'
+          test "$(gh api "$repo/releases/latest" --jq .tag_name)" = v3.3.0
+          # Never move an existing tag or edit an existing release.
+          gh api "$repo/git/matching-refs/tags/$TAG" | jq -e 'type == "array" and length == 0'
+      - name: Create one source-only prerelease without changing the stable release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          **Source preview for developers.** Download the source ZIP or tarball below. For Windows, macOS and Linux installers, use [stable 3.3.0](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.0).
+
+          ## Save Recovery Center
+          In the ROM favorites organizer, select a game and open **Save Recovery Center**.
+
+          - Inspect cartridge saves, create a verified backup and compare a packet with the selected ROM.
+          - Review the exact files and keep a verified rollback copy before replacing progress. **Review undo** stops if your progress or the rollback has changed.
+          - Restore support covers Linux with the stable save location, Game Boy and Game Boy Color, and existing 8 or 32 KiB battery saves on MBC1, MBC3 without a clock, and MBC5 without rumble.
+
+          ## Before using the preview
+          Use a disposable copy of your library and keep a separate backup. Stop other emulators and sync tools first. Native cores, commercial ROMs and installers are not included. Python 3.12 or 3.13, Tkinter and the dependencies in requirements.txt are required.
+
+          [Run from source](https://github.com/MasynNay/anything-plays/blob/eb474dce2a3cfa8f7b58b51d028f3fc9cfa2f96e/README.md#run-from-source) · [Recovery guide](https://github.com/MasynNay/anything-plays/blob/eb474dce2a3cfa8f7b58b51d028f3fc9cfa2f96e/docs/SAVE_RECOVERY.md) · [Automated checks](https://github.com/MasynNay/anything-plays/actions/runs/51718021045)
+          NOTES
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" \
+            --title "Anything Plays 3.3.1 Preview 1 — Save Recovery Center (source only)" \
+            --notes-file notes.md --prerelease --latest=false
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" | jq -e \
+            '.draft == false and .prerelease == true and (.assets | length) == 0'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$SOURCE"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v3.3.0
