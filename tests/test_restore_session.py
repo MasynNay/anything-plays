@@ -334,8 +334,9 @@ class TkRestoreTests(Fixture, unittest.TestCase):
         self.addCleanup(root.destroy)
         self.root = self.app.root = root
         self.app.system_key = tk.StringVar(root, value="gb")
-        self.errors = []
-        root.report_callback_exception = lambda *args: self.errors.append(args)
+        self.addCleanup(delattr, self.app, "system_key")
+        self.errors = errors = []
+        root.report_callback_exception = lambda *args: errors.append(args)
         self.ttk = ttk
         root.update()
 
@@ -392,6 +393,18 @@ class TkRestoreTests(Fixture, unittest.TestCase):
         self.wait_for(lambda: len(table.get_children()) == 1)
         table.selection_set(table.get_children()[0])
         return win, buttons["Review and restore…"]
+
+    def test_closed_catalog_releases_status_variable_immediately(self):
+        import tkinter as tk
+        win, _ = self.open_catalog()
+        label = next(w for w in self.widgets(win) if isinstance(w, self.ttk.Label)
+                     and w.cget("textvariable"))
+        name = str(label.cget("textvariable"))
+        self.assertTrue(self.root.tk.call("info", "exists", name))
+        win.destroy()
+        self.assertIsNone(self.root._backup_catalog)
+        self.assertFalse(self.root.tk.call("info", "exists", name))
+        self.assertFalse(self.errors)
 
     def test_stale_confirmation_after_lifecycle_change_is_discarded(self):
         from anything_plays import ui_save_recovery_catalog as ui

@@ -105,6 +105,7 @@ def start_restore(app, review, epoch, report):
             results.put((result, reason))
 
     def finish():
+        nonlocal finish
         try:
             result, reason = results.get_nowait()
         except Empty:
@@ -126,6 +127,8 @@ def start_restore(app, review, epoch, report):
                    _display(review.rollback), parent=app.root)
         finally:
             lease.release()
+            # Drop the recursive callback and its Tk references on this thread.
+            finish = None
 
     # Schedule on the root before starting the worker. Destroying the
     # originating catalog must never leave the application locked.
@@ -140,5 +143,6 @@ def start_restore(app, review, epoch, report):
             lease.release()
             if job is not None:
                 app.root.after_cancel(job)
+            finish = None
             return False
     return True

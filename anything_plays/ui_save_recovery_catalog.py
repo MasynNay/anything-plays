@@ -187,7 +187,7 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
             status.set("Stop all emulator sessions and reopen if the library changed.")
             return
         directory = filedialog.askdirectory(parent=win,mustexist=True)
-        if not directory:
+        if closed or not directory:
             return
         if not allowed():
             status.set("Game or emulator state changed. Folder scan canceled.")
@@ -246,13 +246,19 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
         selected_action("restore", review_action)
 
     def destroyed(event):
-        nonlocal closed, poll_id, pending
+        nonlocal closed, poll_id, pending, status, finish
         if event.widget is win:
             closed = True
             if poll_id is not None:
                 win.after_cancel(poll_id)
                 poll_id = None
             pending = None
+            # Break the self-scheduling poll cycle while Tk is still on its
+            # owner thread. A later worker GC must never finalize StringVar.
+            finish = None
+            status = None
+            if getattr(parent, "_backup_catalog", None) is win:
+                parent._backup_catalog = None
 
     choose_button = ttk.Button(controls,text="Choose folder…",command=choose)
     choose_button.pack(side="left")
