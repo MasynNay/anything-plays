@@ -9,6 +9,7 @@ import os
 import sys
 import tkinter as tk
 from anything_plays.gba_emulator import Emulator
+from anything_plays.restore_session import RestoreGate, lifecycle_action
 from anything_plays.systems import SYSTEMS
 from anything_plays.settings_defaults import DEFAULT
 from anything_plays.test_preferences import prepare_test_preferences
@@ -58,6 +59,7 @@ class App(ThemeMixin, LayoutMixin, AuxiliaryPanelsMixin, CameraMixin, Calibratio
         self._shuffle_latched = False
         self.armed = False
         self._closing = False
+        self._restore_gate = RestoreGate()
         self._updates_busy = False
         self._emulator_update_status = tk.StringVar(
             value='Emulator update checks run automatically every 24 hours'
@@ -164,16 +166,8 @@ class App(ThemeMixin, LayoutMixin, AuxiliaryPanelsMixin, CameraMixin, Calibratio
         self._game_tick_job = root.after(16, self.game_render_tick)
         self._gamepad_tick_job = root.after(65, self.gamepad_tick)
         self._updates_start_job = root.after(8000, self.schedule_emulator_update_checks)
-    def uses_embedded_emulator(self, system=None):
-        """Choose in-panel video for each console; keep GPU fallback explicit."""
-        key = self.system_key.get() if system is None else system
-        if key in SYSTEMS and key not in ('n64', 'gamecube'):
-            return True
-        if key == 'n64':
-            return self.n64_embedded.get()
-        if key == 'gamecube':
-            return self.gamecube_embedded.get()
-        return False
+
+    @lifecycle_action
     def close(self):
         """Persist settings, release devices, and stop scheduling UI callbacks."""
         if self._closing:

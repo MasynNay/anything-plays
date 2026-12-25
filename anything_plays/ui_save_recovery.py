@@ -1,4 +1,4 @@
-"""Selected-game cartridge backup and verification window; no restore."""
+"""Selected-game cartridge backup, verification and catalog window."""
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
@@ -13,6 +13,7 @@ def offline(app):
         emu = app.emu
         external = getattr(app, "external_process", None)
         return (not getattr(app, "_closing", False)
+                and not getattr(getattr(app, "_restore_gate", None), "active", False)
                 and not getattr(emu, "running", False)
                 and not getattr(emu, "launching", False)
                 and not native_worker_alive(emu)
@@ -37,7 +38,7 @@ def show_save_recovery(app, parent, system, rom, *, current):
     ttk.Label(body, text=rom.name, wraplength=460).pack(anchor="w", pady=4)
     ttk.Label(body, text="Inspect cartridge-save candidates and create a verified local backup. "
               "Stop all emulator sessions and external save-sync writers first. "
-              "No restore, overwrite or deletion is available here. Native flash, "
+              "Browse backups to check restore options. Native flash, "
               "memory cards and save states are not included.", wraplength=460,
               justify="left").pack(anchor="w", pady=5)
     table = ttk.Treeview(body, columns=("origin","status","size"), show="headings",
@@ -115,7 +116,7 @@ def show_save_recovery(app, parent, system, rom, *, current):
         if not current() or not offline(app):
             status.set("Stop all emulator sessions and reopen if the library changed.")
             return
-        show_save_catalog(win,system,rom,ready=lambda:current() and offline(app))
+        show_save_catalog(win,system,rom,ready=lambda:current() and offline(app), app=app)
 
     controls=ttk.Frame(body)
     controls.pack(fill="x")

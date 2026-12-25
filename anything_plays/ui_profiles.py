@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 
 from anything_plays.atomic_storage import write_json_atomically
+from anything_plays.restore_session import lifecycle_action
 from anything_plays.portable_profiles import (
     load_bundle, save_bundle, make_bundle, merge_portable_profile,
 )
@@ -164,6 +165,7 @@ class ProfilesMixin:
             return False
         return True
 
+    @lifecycle_action
     def switch_system(self, event=None):
         calibration_was_open = getattr(self, '_calibration_window', None) is not None
         close_guide = getattr(self, 'close_camera_calibration', None)

@@ -1,6 +1,6 @@
 """Conservative existing-file SRAM restore preflight and transaction primitive.
 
-No GUI commit path yet: the caller must hold an application-level offline
+The caller must hold an application-level offline
 session guard and confirm the exact immutable plan. External writers must
 also be stopped; stat/digest rechecks are not an atomic compare-and-swap.
 """
@@ -9,6 +9,7 @@ import hashlib
 import os
 from pathlib import Path
 import stat
+import sys
 import tempfile
 
 from anything_plays import save_recovery as recovery
@@ -156,12 +157,22 @@ def _rollback_matches(plan, info):
             and info["bytes"] == plan.target.size)
 
 
+def _sync_directory(directory):
+    """Persist directory changes on Linux where the UI can publish restores."""
+    if not sys.platform.startswith("linux"):
+        return
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def execute_reviewed_restore(plan,rollback_path,*,ready):
     """Internal primitive: explicit plan + exclusive verified rollback + replace.
 
-    Deliberately not wired to GUI actions until app-level launch/close gating
-    and platform-specific recovery acceptance are implemented. No retries or
-    fallback destination. A successful rollback export is retained on abort.
+    The application review limits eligible platforms and cartridge types.
+    A successful rollback export is retained on abort. No fallback writes.
     """
     if not isinstance(plan,RestorePlan):
         raise ValueError("A reviewed eligible restore plan is required.")
@@ -179,8 +190,10 @@ def execute_reviewed_restore(plan,rollback_path,*,ready):
     del raw,rollback_payload
     if not _rollback_matches(plan,verified):
         raise ValueError("Rollback verification failed; no publication.")
+    _sync_directory(rollback_id.parent[0])
     _require_ready(ready)
     temporary=None
+    staged_inode=None
     try:
         # Use the reviewed real parent, not an unchecked alias or a fallback.
         directory=plan.target.parent[0]
@@ -188,16 +201,22 @@ def execute_reviewed_restore(plan,rollback_path,*,ready):
         with tempfile.NamedTemporaryFile(mode="wb",prefix=".ap-restore-",
                 suffix=".tmp",dir=directory,delete=False) as stream:
             temporary=Path(stream.name)
+            created = os.fstat(stream.fileno())
+            staged_inode = (created.st_dev, created.st_ino)
             # Preserve ordinary permission bits on POSIX. Do not copy special
             # bits or claim preservation of platform ACLs/extended attributes.
             if hasattr(os,"fchmod"):
-                os.fchmod(stream.fileno(),stat.S_IMODE(destination.stat().st_mode)&0o777)
+                old = destination.lstat()
+                if sys.platform == "linux" and (created.st_uid, created.st_gid) != (old.st_uid, old.st_gid):
+                    raise ValueError("Cannot preserve save ownership.")
+                os.fchmod(stream.fileno(),stat.S_IMODE(old.st_mode)&0o777)
             stream.write(incoming)
             stream.flush()
             os.fsync(stream.fileno())
         staged_id,staged_bytes=_snapshot(temporary,recovery.MAX_SAVE_RAM_BYTES)
         del staged_bytes
-        if staged_id.digest != plan.incoming_digest or staged_id.size != plan.target.size:
+        if (staged_id.signature[:2] != staged_inode
+                or staged_id.digest != plan.incoming_digest or staged_id.size != plan.target.size):
             raise ValueError("Staged save failed verification.")
         _recheck(plan)
         current_rollback,rollback_bytes=_snapshot(rollback,PACKET_LIMIT)
@@ -224,6 +243,7 @@ def execute_reviewed_restore(plan,rollback_path,*,ready):
         # No destructive automatic rollback on a failed post-publication read.
         # Preserve the verified rollback packet and report uncertainty instead.
         try:
+            _sync_directory(directory)
             published,_data=_snapshot(destination,recovery.MAX_SAVE_RAM_BYTES)
             if published.digest != plan.incoming_digest or published.size != plan.target.size:
                 return RestoreResult("published_unverified",rollback)
@@ -233,6 +253,8 @@ def execute_reviewed_restore(plan,rollback_path,*,ready):
     finally:
         if temporary is not None:
             try:
-                temporary.unlink(missing_ok=True)
+                remaining = temporary.lstat()
+                if (remaining.st_dev, remaining.st_ino) == staged_inode:
+                    temporary.unlink()
             except OSError:
                 pass

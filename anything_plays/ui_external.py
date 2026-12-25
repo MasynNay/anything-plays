@@ -13,12 +13,25 @@ from anything_plays.external_emulators import ExternalLaunchError, launch
 from anything_plays.remote_retropad import N64RemoteController, write_retroarch_config
 from anything_plays.dolphin_pipe import DolphinPipeController
 from anything_plays.systems import SYSTEMS
+from anything_plays.restore_session import RestoreGate, lifecycle_action
 from anything_plays.launch_error_messages import safe_launch_failure
 
 
 class ExternalBackendMixin:
     """3D software-video modes with optional developer GPU fallbacks."""
 
+    def uses_embedded_emulator(self, system=None):
+        """Choose in-panel video for each console; keep GPU fallback explicit."""
+        key = self.system_key.get() if system is None else system
+        if key in SYSTEMS and key not in ('n64', 'gamecube'):
+            return True
+        if key == 'n64':
+            return self.n64_embedded.get()
+        if key == 'gamecube':
+            return self.gamecube_embedded.get()
+        return False
+
+    @lifecycle_action
     def _switch_3d_backend(self, system):
         """Select a 3D renderer without disturbing other console settings."""
         if self.system_key.get() != system:
@@ -218,6 +231,7 @@ class ExternalBackendMixin:
             self.save_preferences()
             self.game_status.set("Selected N64 graphics core: " + Path(file).name)
 
+    @lifecycle_action
     def start_external_rom(self, rom):
         system = self.system_key.get()
         # Confirm the native worker has exited BEFORE retiring any existing
@@ -282,6 +296,7 @@ class ExternalBackendMixin:
         )
         return True
 
+    @lifecycle_action
     def stop_external_emulator(self):
         """Retire both external resources even if either native hook fails.
 
@@ -292,6 +307,9 @@ class ExternalBackendMixin:
         """
         input_bridge = getattr(self, "external_input", None)
         process = getattr(self, "external_process", None)
+        gate = getattr(self, "_restore_gate", None)
+        if isinstance(gate, RestoreGate) and process is not None:
+            gate.retiring(process)
         self.external_input = None
         self.external_process = None
         if input_bridge is not None:

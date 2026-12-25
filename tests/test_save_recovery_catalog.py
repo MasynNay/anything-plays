@@ -229,8 +229,9 @@ class CatalogTkTests(unittest.TestCase):
                 wait_for(lambda:"Restore readiness: UNCHANGED" in status())
                 rom.with_suffix(".sav").write_bytes(b"changed!")
                 readiness.invoke()
-                wait_for(lambda:"Restore readiness: ELIGIBLE" in status())
-                self.assertIn("verified rollback required",status())
+                # A byte-compatible GBA packet is outside the GB/GBC rollout.
+                wait_for(lambda:"Restore readiness: BLOCKED" in status())
+                self.assertIn("Linux GB/GBC",status())
                 self.assertEqual(rom.with_suffix(".sav").read_bytes(),b"changed!")
                 rom.with_suffix(".sav").write_bytes(b"progress")
                 began=threading.Event()

@@ -15,6 +15,7 @@ import time
 from tkinter import messagebox
 
 from anything_plays.atomic_storage import write_json_atomically
+from anything_plays.restore_session import lifecycle_action
 from anything_plays.core_locator import _search_directories
 from anything_plays.core_packs import (
     discover_core_packs, install_core_pack, installed_pack_revision,
@@ -176,6 +177,7 @@ class UpdatesMixin:
                 detail += "\nCouldn't check released core packs: " + approved_error
             messagebox.showinfo("Emulator update status", detail, parent=self.root)
 
+    @lifecycle_action
     def install_emulator_updates(self):
         if self._closing or getattr(self, "_updates_busy", False):
             return
@@ -276,6 +278,7 @@ class UpdatesMixin:
                 parent=self.root,
             )
 
+    @lifecycle_action
     def restore_bundled_emulator(self):
         if self._closing or getattr(self, "_updates_busy", False):
             return
@@ -366,4 +369,3 @@ class UpdatesMixin:
                 status.set(
                     "Emulator files missing · repair or reinstall Anything Plays"
                 )
-

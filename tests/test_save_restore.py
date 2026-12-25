@@ -206,7 +206,7 @@ class RestoreTests(unittest.TestCase):
 
     def test_staging_flush_failure_retains_verified_rollback(self):
         plan=self.plan()
-        with patch.object(restore.os,"fsync",side_effect=[None,OSError("staging flush")]):
+        with patch.object(restore.os,"fsync",side_effect=[None] * (2 if restore.sys.platform == "linux" else 1) + [OSError("staging flush")]):
             with self.assertRaises(OSError):
                 self.apply(plan)
         self.assertEqual(recovery.verify_backup(self.rollback)["save_sha256"],plan.target.digest)

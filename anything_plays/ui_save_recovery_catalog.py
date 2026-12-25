@@ -1,4 +1,4 @@
-"""Read-only catalog window with one off-main-thread operation at a time."""
+"""Selected-game catalog, asynchronous review and explicitly confirmed restoration."""
 from queue import Empty, Queue
 from threading import Thread
 import tkinter as tk
@@ -7,10 +7,11 @@ from tkinter import filedialog, ttk
 from anything_plays.save_recovery_catalog import (
     MAX_DIRECTORY_ENTRIES, MAX_CATALOG_PACKETS, scan_backups, preview_backup,
 )
-from anything_plays.save_restore import assess_restore
+from anything_plays.restore_review import assess_review, prepare_review, prepare_undo
+from anything_plays.ui_restore_review import confirm_restore, start_restore
 
 
-def show_save_catalog(parent, system, rom, *, ready):
+def show_save_catalog(parent, system, rom, *, ready, app=None):
     existing = getattr(parent, "_backup_catalog", None)
     if existing is not None and existing.winfo_exists():
         existing.lift()
@@ -19,7 +20,7 @@ def show_save_catalog(parent, system, rom, *, ready):
     parent._backup_catalog = win
     win.title("Save Recovery Center · backup catalog")
     win.transient(parent)
-    win.geometry("690x560")
+    win.geometry("690x610")
     win.minsize(520, 520)
     body = ttk.Frame(win, padding=12)
     body.pack(fill="both", expand=True)
@@ -27,7 +28,7 @@ def show_save_catalog(parent, system, rom, *, ready):
     ttk.Label(body, text=rom.name, wraplength=470).pack(anchor="w", pady=4)
     ttk.Label(body, text="Choose a folder to list local backup files. Select one packet "
               "to verify its checksum and compare it to this game's ROM and offline saves. "
-              "Review restore readiness without changing any save. No restore or deletion is available yet.", wraplength=470,
+              "Linux GB/GBC restore supports 8 or 32 KiB MBC1, MBC3 (no clock) and MBC5 battery saves.", wraplength=470,
               justify="left").pack(anchor="w", pady=4)
     table_frame = ttk.Frame(body)
     table_frame.pack(fill="both", expand=True, pady=4)
@@ -51,6 +52,57 @@ def show_save_catalog(parent, system, rom, *, ready):
     poll_id = None
     closed = False
 
+    reviewing = False
+    review_epoch = None
+    review_packet = None
+    last_restore = None
+    undoing = False
+
+    def controls_enabled(enabled):
+        for button in (choose_button, preview_button, readiness_button, restore_button):
+            button.state(["!disabled" if enabled else "disabled"])
+
+        undo_button.state(["!disabled" if enabled and last_restore is not None else "disabled"])
+
+    def report(message, completed=None):
+        nonlocal reviewing, last_restore
+        if completed is not None:
+            last_restore = completed
+        reviewing = False
+        if not closed:
+            controls_enabled(True)
+            status.set(message)
+
+    def still_selected():
+        if undoing:
+            return last_restore is not None and review_packet == last_restore.rollback
+        ids = table.selection()
+        return bool(ids and entries.get(ids[0]) == review_packet)
+
+    def finish_review(review):
+        nonlocal reviewing
+        reviewing = True
+        controls_enabled(False)
+        gate = app._restore_gate
+        if not still_selected() or gate.epoch != review_epoch:
+            report("Selection or session changed. Review the selected backup again.")
+            return
+        try:
+            confirmed = confirm_restore(win, review)
+        except tk.TclError:
+            confirmed = False
+        if not confirmed or closed:
+            report("Restore canceled. No save was changed.")
+            return
+        if (not allowed() or not still_selected() or gate.epoch != review_epoch
+                or app.system_key.get() != system):
+            report("Selection or session changed. Restore canceled.")
+            return
+        if not start_restore(app, review, review_epoch, report):
+            report("Unload the game, wait for shutdown or updates, and try again.")
+            return
+        status.set("Restoring save… Keep the application open until verification finishes.")
+
     def allowed():
         try:
             return bool(ready())
@@ -69,15 +121,19 @@ def show_save_catalog(parent, system, rom, *, ready):
             poll_id = win.after(50,finish)
             return
         pending = None
-        choose_button.state(["!disabled"])
-        preview_button.state(["!disabled"])
-        readiness_button.state(["!disabled"])
+        controls_enabled(True)
         if not allowed():
             status.set("Game, library or emulator state changed. Result discarded. "
                        "Stop all emulators and reopen if the library changed.")
             return
         if not success:
             status.set("Could not read or verify the selected backup data. Nothing was restored.")
+            return
+        if kind == "restore":
+            if isinstance(result, str):
+                status.set(result)
+                return
+            finish_review(result)
             return
         if kind == "scan":
             for index, entry in enumerate(result.entries):
@@ -107,7 +163,7 @@ def show_save_catalog(parent, system, rom, *, ready):
 
     def launch(kind, action, *, label=""):
         nonlocal pending, poll_id
-        if pending is not None or closed or not allowed():
+        if reviewing or pending is not None or closed or not allowed():
             status.set("Stop all emulator sessions and reopen if the library changed.")
             return
         result_queue = Queue(maxsize=1)
@@ -118,9 +174,7 @@ def show_save_catalog(parent, system, rom, *, ready):
             except Exception:
                 result_queue.put((False, None))
         pending=(kind,label,result_queue)
-        choose_button.state(["disabled"])
-        preview_button.state(["disabled"])
-        readiness_button.state(["disabled"])
+        controls_enabled(False)
         status.set("Reading backup data… No files are changed.")
         try:
             Thread(target=run,daemon=True).start()
@@ -129,11 +183,11 @@ def show_save_catalog(parent, system, rom, *, ready):
         poll_id = win.after(50,finish)
 
     def choose():
-        if pending is not None or not allowed():
+        if reviewing or pending is not None or not allowed():
             status.set("Stop all emulator sessions and reopen if the library changed.")
             return
         directory = filedialog.askdirectory(parent=win,mustexist=True)
-        if not directory:
+        if closed or not directory:
             return
         if not allowed():
             status.set("Game or emulator state changed. Folder scan canceled.")
@@ -144,7 +198,7 @@ def show_save_catalog(parent, system, rom, *, ready):
         launch("scan",lambda:scan_backups(directory))
 
     def selected_action(kind, action):
-        if pending is not None or not allowed():
+        if reviewing or pending is not None or not allowed():
             status.set("Stop all emulator sessions and reopen if the library changed.")
             return
         selected = table.selection()
@@ -158,16 +212,53 @@ def show_save_catalog(parent, system, rom, *, ready):
         selected_action("preview",preview_backup)
 
     def readiness():
-        selected_action("readiness",assess_restore)
+        selected_action("readiness", assess_review)
+
+    def restore(*, undo=False):
+        nonlocal review_epoch, review_packet, undoing
+        if reviewing or pending is not None or not allowed():
+            status.set("Unload the game before reviewing a restore.")
+            return
+        undoing = undo
+        review_epoch = app._restore_gate.epoch
+        if undo:
+            previous = last_restore
+            if previous is None:
+                return
+            review_packet = previous.rollback
+            def undo_action():
+                try:
+                    return prepare_undo(previous)
+                except ValueError as error:
+                    return str(error)
+            launch("restore", undo_action, label=review_packet.name)
+            return
+        selected = table.selection()
+        if not selected or selected[0] not in entries:
+            status.set("Select a backup packet first.")
+            return
+        review_packet = entries[selected[0]]
+        def review_action(rom, system, packet):
+            try:
+                return prepare_review(rom, system, packet)
+            except ValueError as error:
+                return str(error)
+        selected_action("restore", review_action)
 
     def destroyed(event):
-        nonlocal closed, poll_id, pending
+        nonlocal closed, poll_id, pending, status, finish
         if event.widget is win:
             closed = True
             if poll_id is not None:
                 win.after_cancel(poll_id)
                 poll_id = None
             pending = None
+            # Break the self-scheduling poll cycle while Tk is still on its
+            # owner thread. A later worker GC must never finalize StringVar.
+            finish = None
+            status = None
+            if getattr(parent, "_backup_catalog", None) is win:
+                parent._backup_catalog = None
 
     choose_button = ttk.Button(controls,text="Choose folder…",command=choose)
     choose_button.pack(side="left")
@@ -175,7 +266,15 @@ def show_save_catalog(parent, system, rom, *, ready):
     preview_button.pack(side="left",padx=4)
     readiness_button = ttk.Button(controls,text="Restore readiness…",command=readiness)
     readiness_button.pack(side="left",padx=4)
-    ttk.Button(controls,text="Close",command=win.destroy).pack(side="right")
+    more = ttk.Frame(body)
+    more.pack(fill="x", pady=(5, 0))
+    restore_button = ttk.Button(more, text="Review and restore…", command=restore)
+    undo_button = ttk.Button(more, text="Review undo…", command=lambda: restore(undo=True),
+                             state="disabled")
+    if getattr(app, "_restore_gate", None) is not None:
+        restore_button.pack(side="left")
+        undo_button.pack(side="left", padx=4)
+    ttk.Button(more,text="Close",command=win.destroy).pack(side="right")
     win.bind("<Destroy>",destroyed,add="+")
     win.bind("<Escape>",lambda _event:win.destroy())
     return win

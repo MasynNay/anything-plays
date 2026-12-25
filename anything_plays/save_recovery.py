@@ -161,10 +161,13 @@ def create_backup(rom, system, origin, destination):
               "save_sha256":hashlib.sha256(payload).hexdigest(), "bytes":len(payload),
               "scope":"private" if private_candidate_scope() is not None else "stable"}
     encoded = json.dumps(header, sort_keys=True, separators=(",",":")).encode("utf-8")
-    created = False
+    created = None
     try:
-        with target.open("xb") as stream:
-            created = True
+        # Restrict new backups even if the directory has a permissive umask.
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(target, flags, 0o600), "wb") as stream:
+            identity = os.fstat(stream.fileno())
+            created = (identity.st_dev, identity.st_ino)
             stream.write(MAGIC + len(encoded).to_bytes(4,"big") + encoded)
             stream.write(payload)
             stream.flush()
@@ -174,7 +177,9 @@ def create_backup(rom, system, origin, destination):
     except BaseException:
         if created:
             try:
-                target.unlink()
+                remaining = target.lstat()
+                if (remaining.st_dev, remaining.st_ino) == created:
+                    target.unlink()
             except OSError:
                 pass
         raise
