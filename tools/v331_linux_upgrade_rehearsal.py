@@ -1,4 +1,4 @@
-"""Linux x64 stable-identity full-native QA and extraction rollback rehearsal.
+"""Linux x64 stable-identity full-native extraction and isolated dpkg rollback.
 
 No dpkg installation into the host, no user HOME, no real ROM or camera.
 The original public package is read-only and pinned by SHA256. The candidate
@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 from anything_plays.v331_upgrade_smoke import THEME,VOLUME,DISABLED
 from anything_plays.v32_sram_fixture import ROM_FOLDER,ROM_NAME,ROM_CANARY,OLD_SRAM,NEW_SRAM
+from tools.v331_dpkg import DpkgRehearsal, dependency_snapshot
 from tools.write_v31_identity import choose_channel
 from tools.v331_full_inputs import BASELINES, verify_notices, verify_linkage
 from tools.stage_v32_full_linux import full_inventory, no_links, sha256
@@ -108,7 +109,7 @@ def assemble_and_rehearse(baseline,shell,source_sha,output):
     output.mkdir(parents=True)
     shell_digest=sha256(shell)
     with tempfile.TemporaryDirectory(prefix="ap331-stable-upgrade-") as tmp:
-        root=Path(tmp)
+        root=Path(tmp).resolve()
         original=root/"original"
         staged=root/"staged"
         subprocess.run(["dpkg-deb","-x",str(baseline),str(original)],check=True,timeout=180)
@@ -151,11 +152,13 @@ def assemble_and_rehearse(baseline,shell,source_sha,output):
              "AP_V31_STREAM_SMOKE_CHECK":"0","AP_V33_GUI_SMOKE_CHECK":"0",
              "AP_V331_GUI_SMOKE_CHECK":"0","AP_V32_GUI_SMOKE_CHECK":"0",
              "AP_V21_DEVELOPER_EXTERNAL":"0","SDL_AUDIODRIVER":"dummy","SDL_VIDEODRIVER":"dummy"}
-        def launch(package,channel,phase,upgrade=False):
+        def extract(package):
             if active.exists():
                 shutil.rmtree(active)
             subprocess.run(["dpkg-deb","-x",str(package.resolve()),str(active)],check=True,timeout=180)
-            app=active/STABLE_PATH
+            return active/STABLE_PATH
+
+        def launch(app,channel,phase,upgrade=False):
             validate_staged_identity(app,channel=channel)
             if full_inventory(app/"cores")!=inventory:
                 raise ValueError("Installed core inventory changed")
@@ -166,15 +169,42 @@ def assemble_and_rehearse(baseline,shell,source_sha,output):
                 verify_upgrade_report(result)
                 verify_linkage(app/"cores",TARGET,output)
             return result
-        launch(baseline,"v33_stable_candidate","before")
+        launch(extract(baseline),"v33_stable_candidate","before")
         verify_data(home,OLD_SRAM)
-        launch(full,CHANNEL,"upgraded",True)
+        launch(extract(full),CHANNEL,"upgraded",True)
         verify_data(home,NEW_SRAM)
-        launch(baseline,"v33_stable_candidate","rolled-back")
+        launch(extract(baseline),"v33_stable_candidate","rolled-back")
         verify_data(home,NEW_SRAM)
+        # A second, independent cycle. Do not remove or reset the dpkg root
+        # between versions. Verify data before and after each real app startup.
+        shutil.rmtree(active)
+        home=root/"dpkg-home"
+        home.mkdir()
+        seed(home)
+        env.update(HOME=str(home), USERPROFILE=str(home), XDG_CONFIG_HOME=str(home/".config"),
+                   XDG_DATA_HOME=str(home/".local/share"), XDG_STATE_HOME=str(home/".local/state"))
+        manager=DpkgRehearsal(root/"package-root", dependency_snapshot())
+        app=manager.root/STABLE_PATH
+        manager.install(baseline,original)
+        verify_data(home,OLD_SRAM)
+        launch(app,"v33_stable_candidate","dpkg-baseline")
+        verify_data(home,OLD_SRAM)
+        manager.install(full,staged)
+        verify_data(home,OLD_SRAM)
+        launch(app,CHANNEL,"dpkg-upgrade",True)
+        verify_data(home,NEW_SRAM)
+        # Distinguish a later write from simply restoring the upgrade snapshot.
+        latest=bytes(b ^ 0x5a for b in NEW_SRAM)
+        (home/ROM_FOLDER/ROM_NAME).with_suffix(".sav").write_bytes(latest)
+        manager.install(baseline,original)
+        verify_data(home,latest)
+        launch(app,"v33_stable_candidate","dpkg-downgrade")
+        verify_data(home,latest)
+        manager.purge()
+        verify_data(home,latest)
         if sha256(baseline)!=BASELINES[TARGET][1] or sha256(full)!=new_hash or sha256(shell)!=shell_digest:
             raise ValueError("Installer bytes changed during rehearsal")
-        result={"format":"anything-plays-v331-linux-extraction-upgrade-rehearsal",
+        result={"format":"anything-plays-v331-linux-dpkg-upgrade-rehearsal",
                 "target":TARGET,"source_sha":source_sha,"baseline_sha256":BASELINES[TARGET][1],
                 "shell_sha256":shell_digest,"installer_sha256":new_hash,"installer":FULL,
                 "native_core_count":11,"console_profile_count":18,
@@ -182,7 +212,13 @@ def assemble_and_rehearse(baseline,shell,source_sha,output):
                 "rollback_frozen_app_started":True,"stable_settings_and_profiles_retained":True,
                 "candidate_sram_read_write_restore_verified":True,"newest_sram_preserved_on_rollback":True,
                 "old_app_sram_read_after_rollback_verified":False,
-                "actual_package_manager_upgrade_verified":False,"real_user_migration_verified":False,
+                "actual_package_manager_upgrade_verified":True,
+                "dpkg_root":"disposable-unprivileged","configured_versions":manager.versions,
+                "dpkg_payload_and_desktop_routes_verified":True,
+                "dpkg_downgrade_and_purge_verified":True,
+                "later_sram_preserved_after_purge":True,
+                "host_installation_verified":False,"maintainer_scripts_tested":False,
+                "real_user_migration_verified":False,
                 "physical_hardware_certified":False,"redistribution_approved":False,
                 "public_release_approved":False}
         (output/"UPGRADE-REHEARSAL-RECEIPT.json").write_text(json.dumps(result,indent=2)+"\n","utf-8")

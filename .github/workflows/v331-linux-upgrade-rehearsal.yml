@@ -8,6 +8,9 @@ on:
       - 'anything_plays/v331_upgrade_smoke.py'
       - 'tools/write_v31_identity.py'
       - 'tools/v331_linux_upgrade_rehearsal.py'
+      - 'tools/v331_dpkg.py'
+      - 'tools/verify_v331_dpkg.py'
+      - 'tests/test_v331_linux_dpkg.py'
       - 'tests/test_v331_linux_upgrade_rehearsal.py'
       - 'packaging/**'
       - '.github/workflows/v331-linux-upgrade-rehearsal.yml'
@@ -18,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   rehearsal:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/v331-linux-upgrade-rehearsal'
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/v331-linux-dpkg-rollback'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -41,21 +44,24 @@ jobs:
       - name: Exact source and synthetic regression tests
         run: |
           test "$(git rev-parse HEAD)" = "$QA_SHA"
-          python -m unittest discover -s tests -p 'test_v331_linux_upgrade_rehearsal.py' -v
+          python -m unittest discover -s tests -p 'test_v331_linux_*.py' -v
+          test "$(id -u)" != 0
+          test "$(dpkg --print-architecture)" = amd64
       - name: Build genuine stable-identity source shell (not public)
         run: bash packaging/build_linux_deb.sh
       - name: Fetch pinned public 3.3.0 baseline
         run: |
           mkdir baseline
           curl --fail --location --retry 3 --connect-timeout 20 --max-time 300 --output baseline/anything-plays-31_3.3.0_amd64.deb https://github.com/MasynNay/anything-plays/releases/download/v3.3.0/anything-plays-31_3.3.0_amd64.deb
-      - name: Repack full native application and rehearse old-new-old
+      - name: Verify extraction and isolated dpkg install, upgrade, rollback and purge
         run: |
           python -m tools.v331_linux_upgrade_rehearsal --baseline baseline/anything-plays-31_3.3.0_amd64.deb --shell release/anything-plays-31_3.3.1~upgradeshell1_amd64.deb --source-sha "$QA_SHA" --output upgrade-qa
+      - name: Independently check receipt and installer bytes
+        run: python -m tools.verify_v331_dpkg "$QA_SHA"
       - uses: actions/upload-artifact@v4
         with:
-          name: 3.3.1-LINUX-STABLE-EXTRACTION-REHEARSAL-NOT-RELEASE
+          name: 3.3.1-LINUX-STABLE-DPKG-REHEARSAL-NOT-RELEASE
           path: |
-            upgrade-qa/anything-plays-31_3.3.1~upgradeqa1_amd64.deb
             upgrade-qa/UPGRADE-REHEARSAL-RECEIPT.json
             upgrade-qa/native-link-receipt.json
           if-no-files-found: error
