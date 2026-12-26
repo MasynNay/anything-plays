@@ -119,6 +119,8 @@ Follow-on roadmap: richer per-setting change summaries, measured accessibility u
 
 ## Next release gate — 3.3.1
 
+The [Save Recovery Center](SAVE_RECOVERY.md) can check a folder of backups against a game and group identical progress. The operation is local and read-only. Each restore still requires a separate review.
+
 The development source now includes independent secondary zones and detector tuning, calibration sample analysis, pixel-equivalent lower-allocation tracking, and a durable, opt-in local hardware acceptance checklist. These are not in the published 3.3.0 downloads. Complete the four-target native installer, upgrade/rollback, device, GameCube A/V, OBS and rights/source gates in [#247](https://github.com/MasynNay/anything-plays/issues/247) before any new public installer. Synthetic and hosted CI evidence is not physical-device certification.
 
 **Large library browsing:** search every discovered title by case-insensitive words and navigate bounded pages without opening ROMs or performing another directory scan. Keep the existing artwork and shelf, directory/file limits, and local-only behavior. See [library navigation](V3_3_ROM_LIBRARY_NAVIGATION.md). Acceptance: search beyond the former 300-game display cap, no stale render after rapid filter/page/system changes, real Tk smoke, full source regression and four-host tests.
@@ -213,7 +215,7 @@ The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1,
 - Installed QA must use the real embedded game-launch resolver, not generic core metadata; fail with console-specific, path-free diagnostics and verify all 11 core families remain inside the installed bundle.
 - Future idea: add a local compatibility matrix to Check my setup, distinguishing bundled core discovery, verified native linkage, synthetic gameplay, and owner-tested real gameplay per console. No automatic game launches or personal library scan.
 
-- Private full-native installed acceptance completed on all four targets (#337). Linux stable upgrade/extraction rollback now has a separate guarded exact-head rehearsal branch: preserve settings, console mappings and newest synthetic SRAM across old/new/old frozen startup. The [Linux package rehearsal](V3_3_1_LINUX_UPGRADE_REHEARSAL.md) also checks dpkg upgrade, downgrade and purge in an isolated root. The [Windows rehearsal](V3_3_1_WINDOWS_UPGRADE_REHEARSAL.md) covers an in-place Inno upgrade and rollback by clean reinstall. macOS bundle rollback, physical hardware and redistribution review remain open.
+- Private full-native installed acceptance completed on all four targets (#337). Linux stable upgrade/extraction rollback now has a separate guarded exact-head rehearsal branch: preserve settings, console mappings and newest synthetic SRAM across old/new/old frozen startup. The [Linux package rehearsal](V3_3_1_LINUX_UPGRADE_REHEARSAL.md) also checks dpkg upgrade, downgrade and purge in an isolated root. The [Windows rehearsal](V3_3_1_WINDOWS_UPGRADE_REHEARSAL.md) covers an in-place Inno upgrade and rollback by clean reinstall. The [Mac rehearsal](V3_3_1_MAC_UPGRADE.md) checks both Mac architectures with read-only disk images and retained bundles. Physical hardware and redistribution review remain open.
 - Future: a local Upgrade Safety Center with explicit before-upgrade snapshot, compatibility preview and restore choice; never silently restore an older save over newer progress. Include a path-free report of which data categories were verified.
 
 ### Collection health and reconciliation (development)

@@ -219,6 +219,11 @@ class CatalogTkTests(unittest.TestCase):
                 compare=buttons["Compare selected…"]
                 choose.invoke()
                 wait_for(lambda:len(table.get_children())==1)
+                check = buttons["Check listed backups"]
+                self.assertFalse(check.instate(["disabled"]))
+                check.invoke()
+                wait_for(lambda: "Matching packets 1" in status())
+                self.assertEqual(table.set(table.get_children()[0], "check"), "Match")
                 table.selection_set(table.get_children()[0])
                 compare.invoke()
                 wait_for(lambda:"matching ROM bytes and scope" in status())

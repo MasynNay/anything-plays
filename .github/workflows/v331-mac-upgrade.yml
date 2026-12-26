@@ -1,0 +1,69 @@
+name: 3.3.1 | Mac disk image upgrade and rollback
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/v331-mac-upgrade.yml'
+      - 'tools/v331_mac*.py'
+      - 'tools/v331_upgrade_data.py'
+      - 'tests/test_v331_mac*.py'
+      - 'anything_plays/v331_upgrade_smoke.py'
+      - 'anything_plays/*save_recovery*.py'
+permissions:
+  contents: read
+concurrency:
+  group: v331-mac-upgrade-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  rehearsal:
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/v331-backup-checks'
+    name: Bundle swap | ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: macos-arm64, runner: macos-15}
+          - {target: macos-x64, runner: macos-15-intel}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      TARGET: ${{ matrix.target }}
+      AP_V331_MAC_QA: '1'
+      AP_V331_UPGRADE_QA: '1'
+      AP_RELEASE_BUILD: '0'
+      AP_V30_APPROVED_RELEASE: '0'
+      QA_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check native host and exercise controlled swap failures
+        run: |
+          python -c 'import os; from tools.v331_mac_bundle import require_ci; require_ci(os.environ["TARGET"], os.environ["QA_SHA"])'
+          python -m unittest discover -s tests -p 'test_v331_mac*.py' -v
+      - name: Freeze exact-source app with the stable settings namespace
+        run: |
+          python -c 'import tkinter; assert tkinter.TkVersion >= 8.6'
+          python -m venv .build-venv
+          .build-venv/bin/python -m pip install --upgrade pip==26.3
+          .build-venv/bin/python -m pip install -r requirements-build.txt
+          .build-venv/bin/python -m tools.v331_mac_bundle
+      - name: Retrieve original public image for digest validation
+        run: |
+          mkdir baseline
+          file="AnythingPlays-3.3.0-$TARGET.dmg"
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 300 --output "baseline/$file" "https://github.com/MasynNay/anything-plays/releases/download/v3.3.0/$file"
+      - name: Mount images, verify native libraries, launch and roll back
+        run: python -m tools.v331_mac_upgrade
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-${{ matrix.target }}-reports-only
+          path: |
+            mac-evidence/upgrade.json
+            mac-evidence/native-link-receipt.json
+          retention-days: 14
+          if-no-files-found: error

@@ -16,13 +16,14 @@ REQUIRED = {
     "AP_V30_MINIMAL_CORE_BUILD": "1", "AP_RELEASE_BUILD": "0",
     "AP_V30_APPROVED_RELEASE": "0", "GITHUB_ACTIONS": "true",
     "GITHUB_EVENT_NAME": "pull_request", "GITHUB_REPOSITORY": "MasynNay/anything-plays",
-    "GITHUB_HEAD_REF": "feature/v331-windows-inno-rollback",
     "RUNNER_OS": "Windows", "RUNNER_ARCH": "X64", "RUNNER_ENVIRONMENT": "github-hosted",
 }
 
 
 def check_environment(env):
-    if (any(env.get(k) != v for k, v in REQUIRED.items())
+    if (env.get("GITHUB_HEAD_REF") not in ("feature/v331-windows-inno-rollback",
+                                           "feature/v331-backup-checks")
+            or any(env.get(k) != v for k, v in REQUIRED.items())
             or any(k.startswith("AP_") and k not in REQUIRED for k in env)):
         raise ValueError("Exclusive private Windows QA environment required")
 
