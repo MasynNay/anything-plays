@@ -2,6 +2,8 @@
 
 This is a private installer test on an ephemeral, GitHub-hosted x64 Windows runner. It uses the existing 3.3 installer family and the stable settings directory. Keep the candidate off personal machines. The workflow retains two JSON reports and discards the installer.
 
+The rehearsal uses its own staged build with the repository’s pinned Python packages, original icon, OpenCV backend check, notices and bundle verifier. The existing Windows batch builder keeps its original release restrictions. The dedicated test does not certify the historical camera-only OpenCV builds.
+
 ## What the test exercises
 
 1. Build the frozen app from the pull request revision. Stop before packaging the one-core staging directory.

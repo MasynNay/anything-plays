@@ -2,7 +2,6 @@
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -16,22 +15,11 @@ from tools.v331_candidate_set import _digest
 from tools.v331_full_inputs import BASELINES, verify_linkage, verify_notices
 from tools.v331_upgrade_data import seed, verify_data, verify_upgrade_report
 from tools.verify_v31_rc import validate_staged_identity
-from tools.write_v31_identity import choose_channel
+from tools.build_v331_inno import require_runner, ROOT, CHANNEL as NEW
 
 TARGET = "windows-x64"
 OLD = "v33_stable_candidate"
-NEW = "v331_stable_candidate"
 SETUP = "AnythingPlaysSetup-3.3.1-PRIVATE-UPGRADE-QA.exe"
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def require_runner(revision):
-    if (sys.platform != "win32" or os.environ.get("RUNNER_OS") != "Windows"
-            or os.environ.get("AP_V331_INNO_QA") != "1" or choose_channel(os.environ) != NEW
-            or not re.fullmatch("[0-9a-f]{40}", revision)
-            or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
-                                       text=True, timeout=20).strip() != revision):
-        raise ValueError("Exact Windows upgrade QA checkout required")
 
 
 def launch(app, home, label, channel):

@@ -2,9 +2,8 @@
 setlocal EnableExtensions
 cd /d "%~dp0.."
 if "%AP_V331_STABLE_CANDIDATE%"=="1" (
-  if not "%AP_V331_INNO_QA%"=="1" exit /b 1
-  python -c "import os, sys; from tools.write_v31_identity import choose_channel; sys.exit(choose_channel(os.environ) != 'v331_stable_candidate')"
-  if errorlevel 1 exit /b 1
+  echo 3.3.1 stable upgrade rehearsal is Linux-only at this stage
+  exit /b 1
 )
 if "%AP_V331_CANDIDATE%"=="1" (
   python -m tools.v331_shell_verify --check-flags
@@ -249,7 +248,6 @@ if "%AP_V32_STABLE_CANDIDATE%"=="1" set "V31_IDENTITY_ARG=--add-data build\v31_b
 if "%AP_V33_CANDIDATE%"=="1" set "V31_IDENTITY_ARG=--add-data build\v31_build_identity.json;assets"
 if "%AP_V33_STABLE_CANDIDATE%"=="1" set "V31_IDENTITY_ARG=--add-data build\v31_build_identity.json;assets"
 if "%AP_V331_CANDIDATE%"=="1" set "V31_IDENTITY_ARG=--add-data build\v31_build_identity.json;assets"
-if "%AP_V331_STABLE_CANDIDATE%"=="1" set "V31_IDENTITY_ARG=--add-data build\v31_build_identity.json;assets"
 if defined V31_IDENTITY_ARG (
   .build-venv\Scripts\python.exe -m tools.write_v31_identity build\v31_build_identity.json
   if errorlevel 1 exit /b 1
@@ -405,9 +403,6 @@ if "%AP_FULL_CORE_BUILD%"=="1" (
   .build-venv\Scripts\python.exe tools\probe_embedded_3d.py windows dist\AnythingPlays
   if errorlevel 1 exit /b 1
 )
-REM The protected upgrade job stages the original 11 cores before compiling Inno.
-REM Never create a stable-identity mGBA-only installer.
-if "%AP_V331_STABLE_CANDIDATE%"=="1" exit /b 0
 if not exist release mkdir release
 set "ISCC="
 for %%P in ("%ProgramFiles%\Inno Setup 7\ISCC.exe" "%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe" "%LOCALAPPDATA%\Programs\Inno Setup 7\ISCC.exe" "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" "%ProgramFiles%\Inno Setup 6\ISCC.exe" "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe") do if exist "%%~P" set "ISCC=%%~P"

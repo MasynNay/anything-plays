@@ -7,9 +7,9 @@ import unittest
 from unittest.mock import patch
 
 from tools import v331_inno as inno, v331_windows_upgrade as upgrade, verify_v331_inno as evidence
-from tools.write_v31_identity import choose_channel
+from tools.build_v331_inno import check_environment
 
-FLAGS = dict(AP_V331_STABLE_CANDIDATE="1", AP_V331_UPGRADE_QA="1", AP_V331_INNO_QA="1",
+FLAGS = dict(AP_RELEASE_BUILD="0", AP_V30_APPROVED_RELEASE="0", AP_V331_UPGRADE_QA="1", AP_V331_INNO_QA="1",
              AP_V30_MINIMAL_CORE_BUILD="1", GITHUB_ACTIONS="true", RUNNER_OS="Windows",
              RUNNER_ARCH="X64", RUNNER_ENVIRONMENT="github-hosted", GITHUB_EVENT_NAME="pull_request",
              GITHUB_REPOSITORY="MasynNay/anything-plays", GITHUB_HEAD_REF="feature/v331-windows-inno-rollback")
@@ -22,14 +22,14 @@ class WindowsTests(unittest.TestCase):
         self.root = Path(tmp.name).resolve()
 
     def test_isolated_exact_branch_and_runner(self):
-        self.assertEqual(choose_channel(FLAGS), upgrade.NEW)
+        check_environment(FLAGS)
         for key in FLAGS:
             with self.subTest(key=key), self.assertRaises(ValueError):
-                choose_channel({k:v for k,v in FLAGS.items() if k != key})
-        for key in ("AP_V331_CANDIDATE", "AP_RELEASE_BUILD", "AP_V30_APPROVED_RELEASE",
+                check_environment({k:v for k,v in FLAGS.items() if k != key})
+        for key in ("AP_V331_STABLE_CANDIDATE", "AP_V331_CANDIDATE", "AP_RELEASE_BUILD", "AP_V30_APPROVED_RELEASE",
                     "AP_V31_FULL_TEST_CORES", "AP_V21_DEVELOPER_EXTERNAL"):
             with self.subTest(key=key), self.assertRaises(ValueError):
-                choose_channel(dict(FLAGS, **{key:"1"}))
+                check_environment(dict(FLAGS, **{key:"1"}))
 
     def test_unexpected_registration_or_version_refused(self):
         for name in (inno.UNINSTALL, "unins000.dat"):

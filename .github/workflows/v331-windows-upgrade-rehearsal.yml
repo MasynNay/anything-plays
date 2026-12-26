@@ -4,9 +4,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/v331-windows-upgrade-rehearsal.yml'
-      - 'packaging/build_windows.bat'
       - 'packaging/installer.iss'
-      - 'tools/write_v31_identity.py'
+      - 'tools/build_v331_inno.py'
       - 'tools/v331_upgrade_data.py'
       - 'tools/v331_windows_upgrade.py'
       - 'tools/v331_inno.py'
@@ -24,7 +23,6 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     env:
-      AP_V331_STABLE_CANDIDATE: '1'
       AP_V331_UPGRADE_QA: '1'
       AP_V331_INNO_QA: '1'
       AP_V30_MINIMAL_CORE_BUILD: '1'
@@ -47,8 +45,14 @@ jobs:
       - name: Prepare Inno Setup compiler
         run: choco install innosetup --yes --no-progress
       - name: Build exact-source stable-identity app in private staging
-        shell: cmd
-        run: call packaging\build_windows.bat
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .build-venv
+          py=.build-venv/Scripts/python.exe
+          "$py" -m pip install --upgrade pip==26.3
+          "$py" -m pip install -r requirements-build.txt
+          "$py" -m tools.build_v331_inno
       - name: Download published 3.3.0 package for digest verification
         shell: bash
         run: |
