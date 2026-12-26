@@ -29,7 +29,10 @@ def exercise_upgrade(app, root, systems):
             or app.profile_store.get("snes")["mapping"]["X"]!=DISABLED):
         raise RuntimeError("Existing stable settings or console mappings not retained")
     from anything_plays.gba_emulator import Emulator
-    count=verify_native_routes(systems,Emulator(),Path(sys.executable).resolve().parent/"cores")
+    binary = Path(sys.executable).resolve()
+    cores = (binary.parent.parent / "Resources" / "cores"
+             if sys.platform == "darwin" else binary.parent / "cores")
+    count = verify_native_routes(systems, Emulator(), cores)
     rom=home/ROM_FOLDER/ROM_NAME
     legacy=rom.with_suffix(".sav")
     if (rom.parent.is_symlink() or rom.is_symlink() or legacy.is_symlink()

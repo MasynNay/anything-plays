@@ -8,6 +8,16 @@ The restore action currently supports Linux with the stable save location, an ex
 4. Check the game, backup, save to replace and new rollback location. The app uses the active save location. A save in the user folder takes precedence over a file beside the game. The backup must have the same origin as the active save. A matching ROM hash and checksum cannot establish the source or in-game validity of a backup.
 5. Confirm both statements and choose **Replace save**. Canceling before this step leaves files untouched. Wait for verification before reopening the game.
 
+## Check a folder before choosing a backup
+
+In **Browse backups…**, choose a folder and select **Check listed backups**. This reads the selected ROM and the listed packets in the background. It does not read active saves, delete duplicates or restore anything. Closing the catalog cancels the remaining checks after the current read.
+
+- **Match** means the packet passed verification and matches the selected console, build scope and ROM bytes. Packets with the same numbered set have identical save bytes. A set number is only a label for this check. It does not rank progress or indicate which file is newest.
+- **Other console**, **Other build** and **Other ROM** identify mismatched packets. **Failed verification** covers unreadable packets, invalid metadata and checksum errors. For **Changed · rescan**, choose the folder again.
+- The catalog lists up to 100 packets from 512 directory entries. Each check reads up to 128 MiB of packet data. For **Limit · unchecked**, use **Compare selected…** to inspect the packet on its own.
+
+The results describe the last check. Compare a selected packet to the current save separately. Restore readiness and confirmation repeat verification and never use a batch label as permission to write.
+
 ## Undo or recover
 
 After a verified restore, select **Review undo…** in the same catalog window. Check the rollback and destination, then confirm again. If either the restored progress or the rollback bytes have changed, the shortcut stops so you can compare files first.

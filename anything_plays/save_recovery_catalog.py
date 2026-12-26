@@ -13,6 +13,7 @@ from anything_plays import save_recovery as recovery
 
 MAX_DIRECTORY_ENTRIES = 512
 MAX_CATALOG_PACKETS = 100
+MAX_BATCH_BYTES = 128 * 1024 * 1024
 MAX_PACKET_BYTES = (recovery.MAX_SAVE_RAM_BYTES + recovery.MAX_HEADER
                     + len(recovery.MAGIC) + 4)
 
@@ -21,6 +22,8 @@ MAX_PACKET_BYTES = (recovery.MAX_SAVE_RAM_BYTES + recovery.MAX_HEADER
 class CatalogEntry:
     path: Path
     size: int
+    signature: tuple
+    directory: tuple
 
 
 @dataclass(frozen=True)
@@ -82,7 +85,9 @@ def scan_backups(directory):
             if len(entries) >= MAX_CATALOG_PACKETS:
                 limited = True
                 break
-            entries.append(CatalogEntry(path / item.name, info.st_size))
+            entries.append(CatalogEntry(path / item.name, info.st_size,
+                                        recovery._save_file_signature(info),
+                                        (before.st_dev, before.st_ino)))
     # Detect observable substitution of the selected directory itself.
     after = path.lstat()
     if (not stat.S_ISDIR(after.st_mode) or path.is_symlink()
@@ -130,3 +135,74 @@ def preview_backup(rom, system, packet):
         comparisons.append(Comparison(origin, "same bytes" if equal else "different bytes",
                                       len(payload)))
     return result("matching ROM bytes and scope", comparisons)
+
+
+@dataclass(frozen=True)
+class BatchCheck:
+    labels: tuple[str, ...]
+    matches: int
+    distinct: int
+    failed: int
+    skipped: int
+
+
+def _unchanged(entry):
+    try:
+        folder = entry.path.parent.lstat()
+        info = entry.path.lstat()
+        return (stat.S_ISDIR(folder.st_mode)
+                and (folder.st_dev, folder.st_ino) == entry.directory
+                and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                and recovery._save_file_signature(info) == entry.signature)
+    except OSError:
+        return False
+
+
+def check_listed(rom, system, entries, *, canceled=lambda: False):
+    """Group matching progress by full digest. Never open active saves or restore."""
+    if not 0 < len(entries) <= MAX_CATALOG_PACKETS:
+        raise ValueError("Select a bounded backup catalog.")
+    path = recovery._rom_path(rom, system)
+    before = recovery._save_file_signature(path.lstat())
+    digest = hashlib.sha256(recovery._read_stable(path, recovery.MAX_ROM_BYTES)).hexdigest()
+    scope = "private" if recovery.private_candidate_scope() is not None else "stable"
+    remaining = MAX_BATCH_BYTES
+    rows = []
+    for entry in entries:
+        if canceled():
+            raise ValueError("Check canceled.")
+        if not _unchanged(entry):
+            rows.append(("Changed · rescan", None))
+            continue
+        if entry.size > remaining:
+            rows.append(("Limit · unchecked", None))
+            continue
+        remaining -= entry.size
+        try:
+            data = recovery._read_stable(entry.path, min(entry.size, MAX_PACKET_BYTES))
+            header, payload = recovery._decode_packet(data)
+            del data, payload
+        except (OSError, ValueError):
+            rows.append(("Failed verification", None))
+            continue
+        if header["system"] != system:
+            rows.append(("Other console", None))
+        elif header["scope"] != scope:
+            rows.append(("Other build", None))
+        elif header["rom_sha256"] != digest:
+            rows.append(("Other ROM", None))
+        else:
+            rows.append(("Match", header["save_sha256"]))
+    if before != recovery._save_file_signature(path.lstat()) or canceled():
+        raise ValueError("Game changed or check canceled.")
+    # A sync tool may have replaced an early packet while a later one was read.
+    rows = [row if _unchanged(entry) else ("Changed · rescan", None)
+            for row, entry in zip(rows, entries)]
+    matches = [value for _, value in rows if value is not None]
+    groups = dict.fromkeys(matches)
+    for index, value in enumerate(groups, 1):
+        groups[value] = f"Match · set {index}" if matches.count(value) > 1 else "Match"
+    labels = tuple(groups.get(value, label) for label, value in rows)
+    return BatchCheck(labels, len(matches), len(groups),
+                      labels.count("Failed verification") + labels.count("Changed · rescan"),
+                      labels.count("Limit · unchecked"))

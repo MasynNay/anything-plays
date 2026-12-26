@@ -3,6 +3,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'anything_plays/*save_recovery*.py'
       - 'anything_plays/build_identity.py'
       - 'anything_plays/frozen_gui_smoke.py'
       - 'anything_plays/v331_upgrade_smoke.py'
@@ -21,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   rehearsal:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/v331-linux-dpkg-rollback'
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feature/v331-linux-dpkg-rollback' || github.event.pull_request.head.ref == 'feature/v331-backup-checks')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:

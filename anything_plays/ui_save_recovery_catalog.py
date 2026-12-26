@@ -1,11 +1,11 @@
 """Selected-game catalog, asynchronous review and explicitly confirmed restoration."""
 from queue import Empty, Queue
-from threading import Thread
+from threading import Event, Thread
 import tkinter as tk
 from tkinter import filedialog, ttk
 
 from anything_plays.save_recovery_catalog import (
-    MAX_DIRECTORY_ENTRIES, MAX_CATALOG_PACKETS, scan_backups, preview_backup,
+    MAX_DIRECTORY_ENTRIES, MAX_CATALOG_PACKETS, scan_backups, preview_backup, check_listed,
 )
 from anything_plays.restore_review import assess_review, prepare_review, prepare_undo
 from anything_plays.ui_restore_review import confirm_restore, start_restore
@@ -20,8 +20,8 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
     parent._backup_catalog = win
     win.title("Save Recovery Center · backup catalog")
     win.transient(parent)
-    win.geometry("690x610")
-    win.minsize(520, 520)
+    win.geometry("735x640")
+    win.minsize(540, 570)
     body = ttk.Frame(win, padding=12)
     body.pack(fill="both", expand=True)
     ttk.Label(body, text="Backup catalog", font=("TkDefaultFont", 15, "bold")).pack(anchor="w")
@@ -32,9 +32,11 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
               justify="left").pack(anchor="w", pady=4)
     table_frame = ttk.Frame(body)
     table_frame.pack(fill="both", expand=True, pady=4)
-    table = ttk.Treeview(table_frame, columns=("name", "size"), show="headings",
+    table = ttk.Treeview(table_frame, columns=("name", "size", "check"), show="headings",
                          selectmode="browse", height=6)
-    table.heading("name",text="Packet (not yet verified)")
+    table.heading("name",text="Backup packet")
+    table.heading("check", text="Last check")
+    table.column("check", width=170, minwidth=145, anchor="w")
     table.column("name",width=340,minwidth=120,anchor="w")
     table.heading("size",text="File bytes")
     table.column("size",width=100,minwidth=80,anchor="e")
@@ -48,6 +50,8 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
     controls = ttk.Frame(body)
     controls.pack(fill="x")
     entries = {}
+    catalog = None
+    cancel_check = Event()
     pending = None
     poll_id = None
     closed = False
@@ -62,6 +66,7 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
         for button in (choose_button, preview_button, readiness_button, restore_button):
             button.state(["!disabled" if enabled else "disabled"])
 
+        check_button.state(["!disabled" if enabled and entries else "disabled"])
         undo_button.state(["!disabled" if enabled and last_restore is not None else "disabled"])
 
     def report(message, completed=None):
@@ -110,7 +115,7 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
             return False
 
     def finish():
-        nonlocal pending, poll_id
+        nonlocal pending, poll_id, catalog
         poll_id = None
         if closed or pending is None:
             return
@@ -135,11 +140,26 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
                 return
             finish_review(result)
             return
+        if kind == "check":
+            for key, value in zip(entries, result.labels):
+                table.set(key, "check", value)
+            summary = (f"Matching packets {result.matches} · Distinct saves {result.distinct} · "
+                       f"{result.failed} failed or changed · {result.skipped} unchecked. "
+                       "Packets in the same numbered set contain identical save bytes. "
+                       "Compare a packet before restoring.")
+            if result.skipped:
+                summary += " The 128 MiB check limit was reached."
+            if catalog.limited:
+                summary += " Partial folder listing."
+            status.set(summary)
+            return
         if kind == "scan":
+            catalog = result
             for index, entry in enumerate(result.entries):
                 key = str(index)
                 entries[key] = entry.path
-                table.insert("","end",iid=key,values=(entry.path.name, entry.size))
+                table.insert("","end",iid=key,values=(entry.path.name, entry.size, "Unchecked"))
+            controls_enabled(True)
             summary = (f"{len(result.entries)} unverified packet(s); "
                        f"{result.rejected} rejected by file type/size checks.")
             if result.limited:
@@ -181,6 +201,15 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
         except RuntimeError:
             result_queue.put((False,None))
         poll_id = win.after(50,finish)
+
+    def check():
+        if not entries or reviewing or pending is not None or closed or not allowed():
+            status.set("Choose a folder and stop emulator sessions first.")
+            return
+        listed = catalog.entries
+        for key in entries:
+            table.set(key, "check", "Unchecked")
+        launch("check", lambda: check_listed(rom, system, listed, canceled=cancel_check.is_set))
 
     def choose():
         if reviewing or pending is not None or not allowed():
@@ -249,6 +278,7 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
         nonlocal closed, poll_id, pending, status, finish
         if event.widget is win:
             closed = True
+            cancel_check.set()
             if poll_id is not None:
                 win.after_cancel(poll_id)
                 poll_id = None
@@ -262,12 +292,15 @@ def show_save_catalog(parent, system, rom, *, ready, app=None):
 
     choose_button = ttk.Button(controls,text="Choose folder…",command=choose)
     choose_button.pack(side="left")
+    check_button = ttk.Button(controls, text="Check listed backups", command=check, state="disabled")
+    check_button.pack(side="left", padx=4)
     preview_button = ttk.Button(controls,text="Compare selected…",command=preview)
     preview_button.pack(side="left",padx=4)
-    readiness_button = ttk.Button(controls,text="Restore readiness…",command=readiness)
-    readiness_button.pack(side="left",padx=4)
+
     more = ttk.Frame(body)
     more.pack(fill="x", pady=(5, 0))
+    readiness_button = ttk.Button(more, text="Restore readiness…", command=readiness)
+    readiness_button.pack(side="left", padx=(0, 4))
     restore_button = ttk.Button(more, text="Review and restore…", command=restore)
     undo_button = ttk.Button(more, text="Review undo…", command=lambda: restore(undo=True),
                              state="disabled")
