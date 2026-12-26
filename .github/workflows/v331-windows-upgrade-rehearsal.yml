@@ -1,0 +1,69 @@
+name: 3.3.1 | Windows Inno upgrade and clean rollback
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/v331-windows-upgrade-rehearsal.yml'
+      - 'packaging/build_windows.bat'
+      - 'packaging/installer.iss'
+      - 'tools/write_v31_identity.py'
+      - 'tools/v331_upgrade_data.py'
+      - 'tools/v331_windows_upgrade.py'
+      - 'tools/v331_inno.py'
+      - 'tools/verify_v331_inno.py'
+      - 'tests/test_v331_windows_upgrade.py'
+permissions:
+  contents: read
+concurrency:
+  group: v331-inno-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  inno:
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/v331-windows-inno-rollback'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      AP_V331_STABLE_CANDIDATE: '1'
+      AP_V331_UPGRADE_QA: '1'
+      AP_V331_INNO_QA: '1'
+      AP_V30_MINIMAL_CORE_BUILD: '1'
+      AP_RELEASE_BUILD: '0'
+      AP_V30_APPROVED_RELEASE: '0'
+      QA_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Confirm disposable runner and run regression tests
+        run: |
+          python -c "import os; from tools.v331_windows_upgrade import require_runner; require_runner(os.environ['QA_SHA'])"
+          if ($LASTEXITCODE -ne 0) { throw 'Invalid runner or checkout' }
+          python -m unittest discover -s tests -p test_v331_windows_upgrade.py -v
+      - name: Prepare Inno Setup compiler
+        run: choco install innosetup --yes --no-progress
+      - name: Build exact-source stable-identity app in private staging
+        shell: cmd
+        run: call packaging\build_windows.bat
+      - name: Download published 3.3.0 package for digest verification
+        shell: bash
+        run: |
+          mkdir baseline
+          file=AnythingPlaysSetup-3.3.0.exe
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 300 --output "baseline/$file" "https://github.com/MasynNay/anything-plays/releases/download/v3.3.0/$file"
+      - name: Install, upgrade in place, remove, reinstall and recheck latest progress
+        run: python -m tools.v331_windows_upgrade
+      - name: Check receipt, source revision, installer bytes and native evidence
+        run: python -m tools.verify_v331_inno
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-Inno-331-reports-only
+          path: |
+            windows-evidence/inno.json
+            windows-evidence/native-link-receipt.json
+          if-no-files-found: error
+          retention-days: 14

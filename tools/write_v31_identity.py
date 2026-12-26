@@ -40,13 +40,21 @@ def choose_channel(env):
         if env.get(forbidden) == "1":
             raise ValueError("3.1 candidate cannot use release/native approval flags")
     if v331_stable:
+        windows = (env.get("RUNNER_OS") == "Windows"
+                   and env.get("RUNNER_ARCH") == "X64"
+                   and env.get("RUNNER_ENVIRONMENT") == "github-hosted"
+                   and env.get("AP_V331_INNO_QA") == "1"
+                   and env.get("GITHUB_EVENT_NAME") == "pull_request"
+                   and env.get("GITHUB_REPOSITORY") == "MasynNay/anything-plays"
+                   and env.get("GITHUB_HEAD_REF") == "feature/v331-windows-inno-rollback")
+        linux = env.get("RUNNER_OS") == "Linux" and env.get("AP_V331_INNO_QA") != "1"
         if (env.get("GITHUB_ACTIONS") != "true"
-                or env.get("RUNNER_OS") != "Linux"
+                or not (linux or windows)
                 or env.get("AP_V331_UPGRADE_QA") != "1"
                 or any(env.get(k) == "1" for k in (
                     "AP_V31_FULL_TEST_CORES", "AP_V21_DEVELOPER_EXTERNAL",
                     "AP_V21_MINIMAL_CORE_BUILD", "AP_V31_NEXT_QA"))):
-            raise ValueError("3.3.1 stable identity restricted to disposable Linux CI QA")
+            raise ValueError("3.3.1 stable identity restricted to disposable upgrade CI")
     return ("v331_stable_candidate" if v331_stable
             else "v331_candidate" if v331_candidate
             else "v33_stable_candidate" if v33_stable

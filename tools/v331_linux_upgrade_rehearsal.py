@@ -14,8 +14,8 @@ import subprocess
 import tempfile
 from unittest.mock import patch
 
-from anything_plays.v331_upgrade_smoke import THEME,VOLUME,DISABLED
-from anything_plays.v32_sram_fixture import ROM_FOLDER,ROM_NAME,ROM_CANARY,OLD_SRAM,NEW_SRAM
+from tools.v331_upgrade_data import seed, verify_data, verify_upgrade_report, SETTINGS, UPGRADE_FLAGS
+from anything_plays.v32_sram_fixture import ROM_FOLDER,ROM_NAME,OLD_SRAM,NEW_SRAM
 from tools.v331_dpkg import DpkgRehearsal, dependency_snapshot
 from tools.write_v31_identity import choose_channel
 from tools.v331_full_inputs import BASELINES, verify_notices, verify_linkage
@@ -28,9 +28,6 @@ CHANNEL="v331_stable_candidate"
 SHELL="anything-plays-31_3.3.1~upgradeshell1_amd64.deb"
 FULL="anything-plays-31_3.3.1~upgradeqa1_amd64.deb"
 STABLE_PATH=Path("opt/anything-plays-31")
-SETTINGS=Path(".config/anything-plays-31")
-UPGRADE_FLAGS=("v331_stable_settings_retained","v331_stable_profile_mappings_retained",
-               "v331_stable_sram_roundtrip","v331_stable_identity_verified")
 
 
 def require_ci():
@@ -52,45 +49,6 @@ def verify_baseline(path):
         raise ValueError("Pinned public 3.3.0 baseline mismatch")
     check_deb(path,"3.3.0")
     return path.resolve()
-
-
-def seed(home):
-    home=Path(home)
-    if (not home.is_absolute() or home.is_symlink() or not home.is_dir()
-            or home.resolve()==Path.home().resolve() or any(home.iterdir())):
-        raise ValueError("New disposable home required")
-    settings=home/SETTINGS
-    settings.mkdir(parents=True)
-    (settings/"preferences.json").write_text(json.dumps(
-        {"theme":THEME,"volume":VOLUME,"system":"gba","gamepad_enabled":False}),"utf-8")
-    (settings/"system_profiles.json").write_text(json.dumps(
-        {"gba":{"mapping":{"B":DISABLED}},"snes":{"mapping":{"X":DISABLED}}}),"utf-8")
-    folder=home/ROM_FOLDER
-    folder.mkdir()
-    (folder/ROM_NAME).write_bytes(ROM_CANARY)
-    (folder/ROM_NAME).with_suffix(".sav").write_bytes(OLD_SRAM)
-
-
-def verify_data(home,expected_sram):
-    home=Path(home)
-    settings=home/SETTINGS
-    prefs=json.loads((settings/"preferences.json").read_text("utf-8"))
-    profiles=json.loads((settings/"system_profiles.json").read_text("utf-8"))
-    rom=home/ROM_FOLDER/ROM_NAME
-    if (prefs.get("theme")!=THEME or prefs.get("volume")!=VOLUME
-            or prefs.get("system")!="gba"
-            or profiles.get("gba",{}).get("mapping",{}).get("B")!=DISABLED
-            or profiles.get("snes",{}).get("mapping",{}).get("X")!=DISABLED
-            or rom.is_symlink() or rom.with_suffix(".sav").is_symlink()
-            or rom.read_bytes()!=ROM_CANARY or rom.with_suffix(".sav").read_bytes()!=expected_sram):
-        raise ValueError("Historical settings/profile/save semantics changed")
-    return True
-
-
-def verify_upgrade_report(report):
-    if (any(report.get(k) is not True for k in UPGRADE_FLAGS)
-            or report.get("v331_stable_native_routes")!=18):
-        raise ValueError("Frozen stable upgrade evidence incomplete")
 
 
 def assemble_and_rehearse(baseline,shell,source_sha,output):
