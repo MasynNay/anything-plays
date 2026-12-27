@@ -123,6 +123,9 @@ def launch(target,installer,receipt,source_sha,output):
              "SDL_VIDEODRIVER":"dummy","PYGAME_HIDE_SUPPORT_PROMPT":"1"}
         with patch.dict(os.environ,env):
             original=run(target,binary,root/"frozen.json",timeout=110)
+        from anything_plays.field_build import from_job
+        if original.get("v331_field_build") != from_job(target,source_sha):
+            raise ValueError("Installed marker mismatch")
         result=verify(home,original,target)
         if _digest(installer)[1]!=digest:
             raise ValueError("Installer changed during QA")

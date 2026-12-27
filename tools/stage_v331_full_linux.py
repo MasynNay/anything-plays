@@ -58,6 +58,8 @@ def assemble(stable, candidate, receipt, source_sha, output):
         original_marker = list(new.rglob("v31_build_identity.json"))
         if len(original_marker) != 1:
             raise ValueError("Frozen candidate identity is not unique")
+        from anything_plays.field_build import write_marker
+        write_marker(new, "linux-x64", source_sha)
         shutil.rmtree(installed_qa_cores)
         shutil.copytree(originals, installed_qa_cores)
         notices = new / "licenses"

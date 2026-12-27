@@ -64,6 +64,8 @@ def assemble(stable, preview, receipt, revision, output):
         if dest.exists():
             shutil.rmtree(dest)
         shutil.copytree(new, dest, ignore=shutil.ignore_patterns("unins000.*"))
+        from anything_plays.field_build import write_marker
+        write_marker(dest, "windows-x64", revision)
         shutil.rmtree(dest/"cores")
         shutil.copytree(old/"cores", dest/"cores")
         no_links(dest/"licenses")
