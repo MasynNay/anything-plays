@@ -12,6 +12,7 @@ from tools.probe_v30_installed_desktop_window import run
 from tools.v331_candidate_set import _digest
 from tools.v331_full_inputs import BASELINES, verify_linkage, verify_notices
 from tools.v331_mac_bundle import APP, ARCH, BIN, NEW, OLD, RES, ROOT, check_identity, manifest, require_ci
+from tools.v331_native_save import NativeSaves
 from tools.v331_upgrade_data import seed, verify_data, verify_upgrade_report
 
 
@@ -76,6 +77,8 @@ def rehearse(root, target, revision, output):
         original = verify(volume/APP, OLD, target)
         shutil.copytree(volume/APP, active, symlinks=True)
     launch(target, active, home, "initial", OLD, original)
+    saves = NativeSaves(root, target)
+    saves.check(active/RES/"cores", "baseline")
     verify_data(home, OLD_SRAM)
 
     candidate = ROOT/"dist"/APP
@@ -107,6 +110,7 @@ def rehearse(root, target, revision, output):
     exchange(active, incoming, retained)
     verify_data(home, OLD_SRAM)
     launch(target, active, home, "upgraded", NEW, built)
+    saves.check(active/RES/"cores", "upgrade")
     verify_data(home, NEW_SRAM)
     latest = bytes(b ^ 0x5a for b in NEW_SRAM)
     (home/ROM_FOLDER/ROM_NAME).with_suffix(".sav").write_bytes(latest)
@@ -114,6 +118,9 @@ def rehearse(root, target, revision, output):
     exchange(active, retained, incoming)
     verify_data(home, latest)
     launch(target, active, home, "rolled-back", OLD, original)
+    saves.check(active/RES/"cores", "rollback")
+    saves.check(active/RES/"cores", "restart")
+    saves.finish(output, digest)
     verify_data(home, latest)
     if _digest(baseline)[1] != pinned or _digest(image)[1] != digest:
         raise ValueError("Disk image changed during rehearsal")

@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 from unittest.mock import patch
 
+from tools.v331_native_save import NativeSaves
 from tools.v331_upgrade_data import seed, verify_data, verify_upgrade_report, SETTINGS, UPGRADE_FLAGS
 from anything_plays.v32_sram_fixture import ROM_FOLDER,ROM_NAME,OLD_SRAM,NEW_SRAM
 from tools.v331_dpkg import DpkgRehearsal, dependency_snapshot
@@ -146,10 +147,13 @@ def assemble_and_rehearse(baseline,shell,source_sha,output):
         manager.install(baseline,original)
         verify_data(home,OLD_SRAM)
         launch(app,"v33_stable_candidate","dpkg-baseline")
+        saves = NativeSaves(root, TARGET)
+        saves.check(app/"cores", "baseline")
         verify_data(home,OLD_SRAM)
         manager.install(full,staged)
         verify_data(home,OLD_SRAM)
         launch(app,CHANNEL,"dpkg-upgrade",True)
+        saves.check(app/"cores", "upgrade")
         verify_data(home,NEW_SRAM)
         # Distinguish a later write from simply restoring the upgrade snapshot.
         latest=bytes(b ^ 0x5a for b in NEW_SRAM)
@@ -157,6 +161,9 @@ def assemble_and_rehearse(baseline,shell,source_sha,output):
         manager.install(baseline,original)
         verify_data(home,latest)
         launch(app,"v33_stable_candidate","dpkg-downgrade")
+        saves.check(app/"cores", "rollback")
+        saves.check(app/"cores", "restart")
+        saves.finish(output, new_hash)
         verify_data(home,latest)
         manager.purge()
         verify_data(home,latest)

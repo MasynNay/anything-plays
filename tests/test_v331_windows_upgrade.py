@@ -100,9 +100,15 @@ class WindowsTests(unittest.TestCase):
 
         with (patch.object(inno, "install", install), patch.object(inno, "uninstall", remove),
               patch.object(upgrade, "launch", launch), patch.object(upgrade, "assemble", assemble),
-              patch.object(upgrade, "verify_linkage")):
+              patch.object(upgrade, "verify_linkage"),
+              patch.object(upgrade, "NativeSaves", autospec=True) as native):
             record = upgrade.rehearse(root/"sandbox", old, inno.sha256(old), expected,
                                        setup, root/"windows-evidence")
+        checks = native.return_value.check.call_args_list
+        self.assertEqual([call.args[1] for call in checks], ["baseline", "upgrade", "rollback", "restart"])
+        for call in checks:
+            self.assertEqual(call.args[0], root/"sandbox"/"Anything Plays 3.1"/"cores")
+        native.return_value.finish.assert_called_once_with(root/"windows-evidence", inno.sha256(setup))
         self.assertEqual(events, ["3.3.0", "3.3.1", "3.3.0"])
         return record
 

@@ -1,5 +1,6 @@
 name: 3.3.1 | Linux stable upgrade and rollback rehearsal
 on:
+  workflow_call:
   pull_request:
     branches: [main]
     paths:
@@ -18,11 +19,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: v331-linux-upgrade-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-v331-linux-upgrade-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
   rehearsal:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feature/v331-linux-dpkg-rollback' || github.event.pull_request.head.ref == 'feature/v331-backup-checks')
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.head.ref == 'feature/v331-linux-dpkg-rollback' || github.event.pull_request.head.ref == 'feature/v331-backup-checks') || (github.workflow == '3.3.1 installer continuity' && github.head_ref == 'feature/v331-native-save-upgrade'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -54,6 +55,13 @@ jobs:
         run: |
           mkdir baseline
           curl --fail --location --retry 3 --connect-timeout 20 --max-time 300 --output baseline/anything-plays-31_3.3.0_amd64.deb https://github.com/MasynNay/anything-plays/releases/download/v3.3.0/anything-plays-31_3.3.0_amd64.deb
+      - name: Check out the exact public 3.3.0 save reader
+        uses: actions/checkout@v4
+        with:
+          ref: 32c66632e30570f142aa992791ed44bdb1fad3aa
+          path: previous-source
+          sparse-checkout: anything_plays
+          persist-credentials: false
       - name: Verify extraction and isolated dpkg install, upgrade, rollback and purge
         run: |
           python -m tools.v331_linux_upgrade_rehearsal --baseline baseline/anything-plays-31_3.3.0_amd64.deb --shell release/anything-plays-31_3.3.1~upgradeshell1_amd64.deb --source-sha "$QA_SHA" --output upgrade-qa
@@ -61,9 +69,11 @@ jobs:
         run: python -m tools.verify_v331_dpkg "$QA_SHA"
       - uses: actions/upload-artifact@v4
         with:
-          name: 3.3.1-LINUX-STABLE-DPKG-REHEARSAL-NOT-RELEASE
+          name: migration-linux-x64
           path: |
             upgrade-qa/UPGRADE-REHEARSAL-RECEIPT.json
             upgrade-qa/native-link-receipt.json
+            upgrade-qa/native-save.json
+            upgrade-qa/notice-review.json
           if-no-files-found: error
           retention-days: 14

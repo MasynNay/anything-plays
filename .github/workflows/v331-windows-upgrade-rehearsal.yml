@@ -1,5 +1,6 @@
 name: 3.3.1 | Windows Inno upgrade and clean rollback
 on:
+  workflow_call:
   pull_request:
     branches: [main]
     paths:
@@ -15,12 +16,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: v331-inno-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-v331-inno-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   inno:
-    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feature/v331-windows-inno-rollback' || github.head_ref == 'feature/v331-backup-checks')
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && ((github.head_ref == 'feature/v331-windows-inno-rollback' || github.head_ref == 'feature/v331-backup-checks') || (github.workflow == '3.3.1 installer continuity' && github.head_ref == 'feature/v331-native-save-upgrade'))
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -60,15 +61,24 @@ jobs:
           mkdir baseline
           file=AnythingPlaysSetup-3.3.0.exe
           curl --fail --location --retry 3 --connect-timeout 20 --max-time 300 --output "baseline/$file" "https://github.com/MasynNay/anything-plays/releases/download/v3.3.0/$file"
+      - name: Check out the exact public 3.3.0 save reader
+        uses: actions/checkout@v4
+        with:
+          ref: 32c66632e30570f142aa992791ed44bdb1fad3aa
+          path: previous-source
+          sparse-checkout: anything_plays
+          persist-credentials: false
       - name: Install, upgrade in place, remove, reinstall and recheck latest progress
         run: python -m tools.v331_windows_upgrade
       - name: Check receipt, source revision, installer bytes and native evidence
         run: python -m tools.verify_v331_inno
       - uses: actions/upload-artifact@v4
         with:
-          name: Windows-Inno-331-reports-only
+          name: migration-windows-x64
           path: |
             windows-evidence/inno.json
             windows-evidence/native-link-receipt.json
+            windows-evidence/native-save.json
+            windows-evidence/notice-review.json
           if-no-files-found: error
           retention-days: 14

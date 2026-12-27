@@ -1,0 +1,78 @@
+name: 3.3.1 installer continuity
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: installer-continuity-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/v331-native-save-upgrade'
+    uses: ./.github/workflows/v331-linux-upgrade-rehearsal.yml
+  windows:
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/v331-native-save-upgrade'
+    uses: ./.github/workflows/v331-windows-upgrade-rehearsal.yml
+  mac:
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/v331-native-save-upgrade'
+    uses: ./.github/workflows/v331-mac-upgrade.yml
+  sources:
+    name: Verify published source companions
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/v331-native-save-upgrade'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Match public archives to their pinned digests and inspect source inventories
+        run: |
+          mkdir companions
+          fetch() {
+            curl --fail --location --retry 3 --connect-timeout 20 --max-time 240 --max-filesize 240000000 --output "companions/$2" "https://github.com/MasynNay/anything-plays/releases/download/$1/$2"
+          }
+          fetch v3.0.0-sources AnythingPlays-3.0.0-Original-Emulator-Sources.zip
+          fetch v3.3.0 AnythingPlays-3.1.0-PYGAME-SDL-MPG123-ORIGINAL-SOURCE.zip
+          python -m tools.v331_source_access companions > source-access.json
+          cat source-access.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-source-access-report
+          path: source-access.json
+          if-no-files-found: error
+          retention-days: 30
+  evidence:
+    name: Verify four installed upgrade paths
+    needs: [linux, windows, mac, sources]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: migration-*
+          path: migration
+      - name: Require all four targets from this source and distinct package digests
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python -m tools.v331_migration_set migration "$SOURCE_SHA" > migration-set.json
+          cat migration-set.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-installer-continuity-report
+          path: migration-set.json
+          if-no-files-found: error
+          retention-days: 30
