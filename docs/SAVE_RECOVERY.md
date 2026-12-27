@@ -8,6 +8,12 @@ The restore action currently supports Linux with the stable save location, an ex
 4. Check the game, backup, save to replace and new rollback location. The app uses the active save location. A save in the user folder takes precedence over a file beside the game. The backup must have the same origin as the active save. A matching ROM hash and checksum cannot establish the source or in-game validity of a backup.
 5. Confirm both statements and choose **Replace save**. Canceling before this step leaves files untouched. Wait for verification before reopening the game.
 
+## Check backups without installing the app
+
+Open the [browser checker](https://anythingplays.masynnay.com/backups.html) and choose **Try sample files** or select up to 100 `.apsave` files. Each new selection replaces the list. A check reads at most 128 MiB of packets. Optionally select the original game (up to 64 MiB) to compare its exact bytes against the recorded fingerprint. No file is sent to a server. **Clear all** cancels pending results and releases the selection.
+
+**Checksum OK** verifies the save bytes against the stored digest. **Game matches** also checks the game fingerprint. Identical sets require the same console, build scope, game fingerprint and save bytes. This does not establish a trusted origin, compatibility with your current save or which copy to keep. Use the desktop app for comparison with live progress and restore review.
+
 ## Check a folder before choosing a backup
 
 In **Browse backups…**, choose a folder and select **Check listed backups**. This reads the selected ROM and the listed packets in the background. It does not read active saves, delete duplicates or restore anything. Closing the catalog cancels the remaining checks after the current read.
