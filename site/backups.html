@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07152d">
+  <meta name="referrer" content="no-referrer">
+  <title>Save backup checker · Anything Plays</title>
+  <link rel="icon" href="assets/anything-plays-original.webp">
+  <link rel="stylesheet" href="backups.css">
+  <script src="backup-check.js" defer></script>
+  <script src="backups.js" defer></script>
+</head>
+<body>
+  <header><a class="brand" href="./">ANYTHING<span>PLAYS</span></a><a href="./#download">Get the app ↗</a></header>
+  <main>
+    <p class="kicker">SAVE RECOVERY CENTER</p>
+    <h1>Check your backups</h1>
+    <p class="intro">Find identical saves, spot damaged backups and see which ones match your game.</p>
+    <section class="panel" aria-label="Choose files">
+      <div id="drop">
+        <svg width="56" height="50" viewBox="0 0 56 50" fill="none" aria-hidden="true">
+          <path d="M5 38V8a3 3 0 0 1 3-3h13l6 6h20a3 3 0 0 1 3 3v23" fill="#204a80" stroke="#79aefe" stroke-width="2"/>
+          <rect x="13" y="13" width="29" height="24" rx="3" fill="#78b9ff"/>
+          <path d="M3 21a3 3 0 0 1 3-3h44a3 3 0 0 1 3 3l-4 20a4 4 0 0 1-4 3H11a4 4 0 0 1-4-3Z" fill="#103963" stroke="currentColor" stroke-width="2"/>
+          <path d="m21 31 5 5 10-11" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h2>Drop .apsave files here</h2>
+        <p>Up to 100 backups · 128 MiB per check</p>
+        <div class="actions">
+          <button id="choose" class="primary">Choose backups</button>
+          <input hidden type="file" multiple accept=".apsave" id="packets" aria-label="Backup files">
+          <button id="demo">Try sample files</button>
+        </div>
+      </div>
+      <div class="game">
+        <div><strong>Compare with a game</strong> <small>Optional</small>
+          <p id="romName">Select the original game file, up to 64 MiB.</p></div>
+        <div class="actions"><button id="game">Choose game</button>
+          <input hidden type="file" id="rom" aria-label="Game file">
+          <button hidden id="remove">Remove</button></div>
+      </div>
+    </section>
+    <p class="privacy"><svg width="16" height="17" viewBox="0 0 16 17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="7" width="12" height="9" rx="2"/><path d="M5 7V4a3 3 0 0 1 6 0v3M8 10v3"/></svg> Files stay on this device. This page never uploads, changes or restores them.</p>
+    <noscript>Enable JavaScript to verify files locally.</noscript>
+    <div class="bar"><p role="status" id="status"></p><button id="clear" hidden>Clear all</button></div>
+    <section id="results" hidden aria-label="Backup results">
+      <div class="bar">
+        <h2 id="summary"></h2>
+        <select aria-label="Filter results" id="filter">
+          <option value="all">All backups</option>
+          <option value="match">Game matches</option>
+          <option value="other">Other games</option>
+          <option value="same">Identical saves</option>
+          <option value="errors">Failed or skipped</option>
+        </select>
+      </div>
+      <ul id="list"></ul>
+      <p id="empty" hidden>No backups fit this filter.</p>
+      <p class="note">Backups in the same set have identical save bytes, game fingerprint, console and build scope. Set numbers don’t indicate which save is newer.</p>
+    </section>
+    <details><summary>What does this check prove?</summary>
+      <p>Each backup is checked for a valid header, size and save checksum. If you choose a game, the checker compares its SHA-256 fingerprint to the one recorded in each backup. It cannot prove who created the backup, whether the progress works in the game or whether a restore is safe.</p>
+      <p>Use the desktop app to compare a backup with current progress. Keep a separate copy before restoring. Only supported Game Boy and Game Boy Color saves on Linux have a restore option in Preview 2.</p>
+    </details>
+    <footer>Anything Plays · <a href="./#download">Download options</a></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,37 @@
+name: Browser save checker
+on:
+  pull_request:
+    paths:
+      - 'site/backup*'
+      - 'tests/backup_checker*'
+      - 'anything_plays/save_recovery.py'
+      - 'anything_plays/systems.py'
+      - '.github/workflows/backup-checker.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    name: Browser and desktop packet compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check browser parser against the desktop app
+        run: |
+          node --check site/backups.js
+          python tests/backup_checker_contract.py
+      - name: Test desktop and phone layouts with synthetic files in Chrome
+        run: |
+          google-chrome --version
+          python -m pip install playwright==1.55.0
+          python tests/backup_checker_browser.py
