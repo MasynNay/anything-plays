@@ -1,0 +1,84 @@
+name: Publish Anything Plays backup checks source preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-backup-checks-preview.yml']
+
+permissions: {}
+
+jobs:
+  release:
+    # Only the publication commit immediately after the reviewed source.
+    if: github.repository == 'MasynNay/anything-plays' && github.event.before == 'd18e852822aec012de56a41cb5ad0abb8e589714'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: 'd18e852822aec012de56a41cb5ad0abb8e589714'
+      REVIEWED: 'a2d45c57a8aa27d997fc71ecb20695a75eedcfae'
+      CHECK_RUN: '52010366261'
+      TAG: v3.3.1-preview.2
+    steps:
+      - name: Verify the source, merged PR and completed regression and native checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$GITHUB_REF" = refs/heads/main
+          gh api "$repo/pulls/358" | jq -e --arg sha "$SOURCE" --arg head "$REVIEWED" \
+            '.merged == true and .base.ref == "main" and .merge_commit_sha == $sha and .head.sha == $head'
+          for revision in "$SOURCE" "$REVIEWED"; do
+            gh api "$repo/git/commits/$revision" | jq -e '.tree.sha == "7eab1cfa9d70e793864dfe5ed967937d5067253e"'
+          done
+          gh api "$repo/actions/runs/$CHECK_RUN" | jq -e --arg head "$REVIEWED" \
+            '.head_sha == $head and .name == "Source checks" and .event == "pull_request" and .conclusion == "success"'
+          gh api "$repo/actions/runs/$CHECK_RUN/jobs" | jq -e \
+            '[.jobs[] | select(.conclusion=="success") | .name] | contains(["test (3.12)", "test (3.13)", "native-mgba-compatibility"])'
+          verify_jobs() {
+            local run_id="$1" expected="$2"
+            gh api "$repo/actions/runs/$run_id" | jq -e --arg head "$REVIEWED" \
+              '.head_sha == $head and .event == "pull_request" and .conclusion == "success"'
+            gh api "$repo/actions/runs/$run_id/jobs" | jq -e --argjson expected "$expected" \
+              '[.jobs[] | select(.conclusion=="success") | .name] | contains($expected)'
+          }
+          verify_jobs 52010366284 '["rehearsal"]'
+          verify_jobs 52010366209 '["inno"]'
+          verify_jobs 52010366354 '["Bundle swap | macos-arm64","Bundle swap | macos-x64"]'
+          test "$(gh api "$repo/releases/latest" --jq .tag_name)" = v3.3.0
+          # Never move an existing tag or edit an existing release.
+          gh api "$repo/git/matching-refs/tags/$TAG" | jq -e 'type == "array" and length == 0'
+      - name: Create one source-only prerelease without changing the stable release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          **Source preview for developers.** Download the source ZIP or tarball below. For Windows, macOS and Linux installers, use [stable 3.3.0](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.0).
+
+          ## Find the right save
+          In the ROM favorites organizer, select your game and open **Save Recovery Center → Browse backups… → Choose folder…**. Select **Check listed backups**.
+
+          - **Match** means the backup passed verification for the selected console, build scope and game. Matching backups with the same set number contain identical save bytes.
+          - See which packets belong to a different game, failed verification or changed since the folder was opened. The check reads up to 100 listed packets and 128 MiB in the background. Close the catalog to cancel.
+          - This check leaves active saves alone. It cannot tell which progress is best. Use **Compare selected…** before deciding what to restore.
+
+          Reviewed restore and undo remain limited to Linux using the stable save location with existing 8 or 32 KiB battery saves for Game Boy or Game Boy Color on MBC1, MBC3 without a clock, or MBC5 without rumble.
+
+          ## Upgrade testing
+          We tested upgrades from 3.3.0 and rollback with synthetic saves on [Linux](https://github.com/MasynNay/anything-plays/actions/runs/52010366284), [Windows](https://github.com/MasynNay/anything-plays/actions/runs/52010366209) and [Intel and Apple Silicon Macs](https://github.com/MasynNay/anything-plays/actions/runs/52010366354). These automated checks used private builds. Physical device tests and redistribution review are still open.
+
+          ## Before using the preview
+          Use a disposable copy of your library and keep a separate backup. Stop other emulators and sync tools first. Native cores, commercial ROMs and installers are not included. Python 3.12 or 3.13, Tkinter and the dependencies in requirements.txt are required.
+
+          [Run from source](https://github.com/MasynNay/anything-plays/blob/d18e852822aec012de56a41cb5ad0abb8e589714/README.md#run-from-source) · [Recovery guide](https://github.com/MasynNay/anything-plays/blob/d18e852822aec012de56a41cb5ad0abb8e589714/docs/SAVE_RECOVERY.md) · [Automated checks](https://github.com/MasynNay/anything-plays/actions/runs/52010366261)
+          NOTES
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" \
+            --title "Anything Plays 3.3.1 Preview 2 — Check listed backups (source only)" \
+            --notes-file notes.md --prerelease --latest=false
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" | jq -e \
+            '.draft == false and .prerelease == true and (.assets | length) == 0'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$SOURCE"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v3.3.0

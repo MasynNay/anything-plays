@@ -167,7 +167,7 @@ Bright, even lighting and a distinctive target color usually make camera trackin
 
 ### Run from source
 
-**[3.3.1 Preview 1 (source only)](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.1-preview.1)** adds reviewed restore and undo for supported Game Boy and Game Boy Color battery saves on Linux. Start with a disposable copy, pause save syncing and follow the [recovery guide](https://github.com/MasynNay/anything-plays/blob/eb474dce2a3cfa8f7b58b51d028f3fc9cfa2f96e/docs/SAVE_RECOVERY.md). The preview includes no installers or native cores.
+**[3.3.1 Preview 2 (source only)](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.1-preview.2)** adds **Check listed backups** to the Save Recovery Center. It finds backups for the selected game, groups identical saves and flags packets that fail verification. Restore and undo remain limited to supported Game Boy and Game Boy Color battery saves on Linux. Start with a disposable copy, pause save syncing and follow the [recovery guide](https://github.com/MasynNay/anything-plays/blob/d18e852822aec012de56a41cb5ad0abb8e589714/docs/SAVE_RECOVERY.md). The preview includes no installers or native cores.
 
 Use **Python 3.12 or 3.13**, Tkinter and the dependencies listed in the repository.
 
