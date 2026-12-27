@@ -22,7 +22,8 @@ REQUIRED = {
 
 def check_environment(env):
     if (env.get("GITHUB_HEAD_REF") not in ("feature/v331-windows-inno-rollback",
-                                           "feature/v331-backup-checks")
+                                           "feature/v331-backup-checks",
+                                           "feature/v331-native-save-upgrade")
             or any(env.get(k) != v for k, v in REQUIRED.items())
             or any(k.startswith("AP_") and k not in REQUIRED for k in env)):
         raise ValueError("Exclusive private Windows QA environment required")

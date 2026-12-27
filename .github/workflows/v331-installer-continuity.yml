@@ -1,0 +1,49 @@
+name: 3.3.1 installer continuity
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: installer-continuity-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/v331-native-save-upgrade'
+    uses: ./.github/workflows/v331-linux-upgrade-rehearsal.yml
+  windows:
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/v331-native-save-upgrade'
+    uses: ./.github/workflows/v331-windows-upgrade-rehearsal.yml
+  mac:
+    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/v331-native-save-upgrade'
+    uses: ./.github/workflows/v331-mac-upgrade.yml
+  evidence:
+    name: Verify four installed upgrade paths
+    needs: [linux, windows, mac]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: migration-*
+          path: migration
+      - name: Require all four targets from this source and distinct package digests
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python -m tools.v331_migration_set migration "$SOURCE_SHA" > migration-set.json
+          cat migration-set.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3.3.1-installer-continuity-report
+          path: migration-set.json
+          if-no-files-found: error
+          retention-days: 30

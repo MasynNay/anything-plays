@@ -26,10 +26,11 @@ def require_ci(target, revision):
     expected = {"GITHUB_ACTIONS": "true", "RUNNER_OS": "macOS",
                 "RUNNER_ENVIRONMENT": "github-hosted", "GITHUB_EVENT_NAME": "pull_request",
                 "GITHUB_REPOSITORY": "MasynNay/anything-plays",
-                "GITHUB_HEAD_REF": "feature/v331-backup-checks",
                 "AP_V331_MAC_QA": "1", "AP_V331_UPGRADE_QA": "1",
                 "AP_RELEASE_BUILD": "0", "AP_V30_APPROVED_RELEASE": "0"}
-    if (target not in ARCH or sys.platform != "darwin" or platform.machine() != ARCH[target]
+    if (os.environ.get("GITHUB_HEAD_REF") not in ("feature/v331-backup-checks",
+                                                 "feature/v331-native-save-upgrade")
+            or target not in ARCH or sys.platform != "darwin" or platform.machine() != ARCH[target]
             or any(os.environ.get(k) != v for k, v in expected.items())
             or any(k.startswith("AP_") and k not in expected for k in os.environ)
             or not re.fullmatch(r"[0-9a-f]{40}", revision) or Path.cwd().resolve() != ROOT

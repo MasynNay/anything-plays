@@ -13,6 +13,7 @@ from tools import v331_inno as inno
 from tools.probe_v30_installed_desktop_window import run
 from tools.v331_candidate_set import _digest
 from tools.v331_full_inputs import BASELINES, verify_linkage, verify_notices
+from tools.v331_native_save import NativeSaves
 from tools.v331_upgrade_data import seed, verify_data, verify_upgrade_report
 from tools.verify_v31_rc import validate_staged_identity
 from tools.build_v331_inno import require_runner, ROOT, CHANNEL as NEW
@@ -72,6 +73,8 @@ def rehearse(root, baseline, digest, shell, setup, evidence):
     original = inno.manifest(app, installed=True)
     verify_data(home, OLD_SRAM)
     launch(app, home, "baseline", OLD)
+    saves = NativeSaves(root, TARGET)
+    saves.check(app/"cores", "baseline")
     verify_data(home, OLD_SRAM)
     inno.compare(inno.manifest(app, installed=True), original)
 
@@ -87,6 +90,7 @@ def rehearse(root, baseline, digest, shell, setup, evidence):
     verify_data(home, OLD_SRAM)
     verify_linkage(app/"cores", TARGET, evidence)
     launch(app, home, "candidate", NEW)
+    saves.check(app/"cores", "upgrade")
     verify_data(home, NEW_SRAM)
 
     # A unique third value catches accidental restoration of either earlier snapshot.
@@ -101,6 +105,9 @@ def rehearse(root, baseline, digest, shell, setup, evidence):
     inno.compare(inno.manifest(app, installed=True), original)
     verify_data(home, latest)
     launch(app, home, "rollback", OLD)
+    saves.check(app/"cores", "rollback")
+    saves.check(app/"cores", "restart")
+    saves.finish(evidence, candidate_digest)
     verify_data(home, latest)
     inno.uninstall(app, "3.3.0", remove_digest)
     verify_data(home, latest)
