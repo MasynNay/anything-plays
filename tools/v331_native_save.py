@@ -132,6 +132,7 @@ class NativeSaves:
         self.folder = root/"Native Save QA"
         self.folder.mkdir()
         self.steps = []
+        self.inventories = {}
         self.hashes = {}
         for source, revision in ((ROOT/"previous-source", PREVIOUS), (ROOT, os.environ["QA_SHA"])):
             head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source,
@@ -146,6 +147,11 @@ class NativeSaves:
         from tools.v331_candidate_set import _digest
         if tuple(self.steps+[phase]) != PHASES[:len(self.steps)+1]:
             raise ValueError("Unexpected save test sequence")
+        from tools.v331_source_access import installed
+        if phase != "restart":
+            self.inventories[phase] = installed(cores, self.target)
+        if phase == "rollback" and self.inventories["baseline"] != self.inventories[phase]:
+            raise ValueError("Prior runtime or notices changed during rollback")
         files = core_files(cores, self.target)
         hashes = {p.name: _digest(p)[1] for p in files}
         if self.hashes and hashes != self.hashes:
@@ -165,6 +171,13 @@ class NativeSaves:
     def finish(self, output, installer_digest):
         if tuple(self.steps) != PHASES:
             raise ValueError("Incomplete native save cycle")
+        from tools.v331_source_access import review
+        delta = review(self.inventories["baseline"], self.inventories["upgrade"])
+        delta.update(target=self.target, source_sha=os.environ["QA_SHA"], installer_sha256=installer_digest)
+        with (output/"notice-review.json").open("x", encoding="utf-8") as stream:
+            json.dump(delta, stream, indent=2, sort_keys=True)
+        print("Changed distribution, notice and runtime entries:",
+              {k:len(v) for k,v in delta["changed_since_330"].items()})
         result = dict(format="ap-native-save-v1", target=self.target, previous_sha=PREVIOUS,
                       source_sha=os.environ["QA_SHA"], installer_sha256=installer_digest,
                       cores=self.hashes, phases=self.steps, cases=CASES,

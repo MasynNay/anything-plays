@@ -74,5 +74,6 @@ jobs:
             mac-evidence/upgrade.json
             mac-evidence/native-link-receipt.json
             mac-evidence/native-save.json
+            mac-evidence/notice-review.json
           retention-days: 14
           if-no-files-found: error

@@ -52,6 +52,12 @@ def setup_reports(folder, target):
                  installer_sha256=sha(target), cores={name:sha(name) for name in names},
                  phases=native.PHASES, cases=native.CASES, frozen_gui_gameplay=False,
                  physical_device_tested=False)
+    notices = dict(target=target, source_sha=REV, installer_sha256=sha(target),
+                   candidate_inventory=dict(packages={"pygame-ce":"2.5.8"},
+                                            runtime={"sdl":sha("sdl")}, notices={"notice":sha("notice")}),
+                   changed_since_330=dict(packages=[],notices=[],runtime=[]),
+                   full_dependency_review_complete=False,redistribution_approved=False)
+    (folder/"notice-review.json").write_text(json.dumps(notices))
     for key, data in [(gate.FILES[target],report),("native-link-receipt.json",links),("native-save.json",saves)]:
         (folder/key).write_text(json.dumps(data),encoding="utf-8")
 
@@ -95,7 +101,7 @@ class Tests(unittest.TestCase):
     def test_incomplete_or_overstated_platform_evidence(self):
         for target in gate.BASELINES:
             folder = self.root/("migration-"+target)
-            for file in [gate.FILES[target],"native-link-receipt.json"]:
+            for file in [gate.FILES[target],"native-link-receipt.json","notice-review.json"]:
                 path = folder/file
                 data = json.loads(path.read_bytes())
                 for field in ["public_release_approved","redistribution_approved"]:

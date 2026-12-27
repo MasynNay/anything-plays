@@ -16,8 +16,8 @@ FILES = {"linux-x64": "UPGRADE-REHEARSAL-RECEIPT.json", "windows-x64": "inno.jso
          "macos-arm64": "upgrade.json", "macos-x64": "upgrade.json"}
 
 
-def read(path):
-    if _regular(path, 16384).st_nlink != 1:
+def read(path, limit=16384):
+    if _regular(path, limit).st_nlink != 1:
         raise ValueError("Shared receipt")
     result = json.loads(path.read_bytes(), object_pairs_hook=_unique)
     if type(result) is not dict:
@@ -92,7 +92,7 @@ def verify(root, revision):
     results = {}
     for target in BASELINES:
         folder = root/("migration-"+target)
-        check_folder(folder, [FILES[target], "native-link-receipt.json", "native-save.json"])
+        check_folder(folder, [FILES[target], "native-link-receipt.json", "native-save.json", "notice-review.json"])
         candidate = installer(target, revision, read(folder/FILES[target]))
         if candidate in seen:
             raise ValueError("Installer reused")
@@ -112,7 +112,25 @@ def verify(root, revision):
         same(saves, dict(format="ap-native-save-v1", target=target, previous_sha=PREVIOUS,
                          source_sha=revision, installer_sha256=candidate, cores=hashes,
                          phases=PHASES, cases=CASES, frozen_gui_gameplay=False, physical_device_tested=False))
-        results[target] = dict(baseline_sha256=BASELINES[target][1], candidate_sha256=candidate,
+        notices = read(folder/"notice-review.json", 512*1024)
+        inventory = notices["candidate_inventory"]
+        changed = notices["changed_since_330"]
+        same(notices, dict(target=target, source_sha=revision, installer_sha256=candidate,
+                           candidate_inventory=inventory, changed_since_330=changed,
+                           full_dependency_review_complete=False, redistribution_approved=False))
+        if (set(inventory) != {"runtime","packages","notices"} or set(changed) != set(inventory)
+                or any(type(v) is not dict or not v for v in inventory.values())
+                or any(type(v) is not list for v in changed.values())
+                or inventory["packages"].get("pygame-ce") != "2.5.8"):
+            raise ValueError("Incomplete installed inventory")
+        for key in ("runtime", "notices"):
+            for value in inventory[key].values():
+                digest(value)
+        results[target] = dict(changed_since_330=changed,
+                               distribution_count=len(inventory["packages"]),
+                               python_notice_count=len(inventory["notices"]),
+                               controller_runtime_count=len(inventory["runtime"]),
+                               baseline_sha256=BASELINES[target][1], candidate_sha256=candidate,
                                installed_native_sha256=hashes, console_routes=18)
     return dict(format="ap-migration-set-v1", source_sha=revision, previous_sha=PREVIOUS,
                 targets=results, native_save_cases=CASES, native_save_steps=PHASES,

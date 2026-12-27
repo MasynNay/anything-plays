@@ -79,5 +79,6 @@ jobs:
             windows-evidence/inno.json
             windows-evidence/native-link-receipt.json
             windows-evidence/native-save.json
+            windows-evidence/notice-review.json
           if-no-files-found: error
           retention-days: 14

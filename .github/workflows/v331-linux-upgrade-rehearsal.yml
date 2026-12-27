@@ -74,5 +74,6 @@ jobs:
             upgrade-qa/UPGRADE-REHEARSAL-RECEIPT.json
             upgrade-qa/native-link-receipt.json
             upgrade-qa/native-save.json
+            upgrade-qa/notice-review.json
           if-no-files-found: error
           retention-days: 14
