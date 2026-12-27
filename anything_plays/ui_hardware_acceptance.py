@@ -7,11 +7,12 @@ Human-observed progress may be explicitly saved as a bounded local file.
 import json
 from pathlib import Path
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from anything_plays.hardware_acceptance import (
-    CHECKS, PLATFORMS, build_report, empty_results,
+    CHECKS, PLATFORMS,
 )
+from anything_plays import field_build
 from anything_plays.hardware_acceptance_progress import LocalAcceptanceProgress
 
 _CHOICES = (
@@ -34,12 +35,18 @@ def show_hardware_acceptance(app):
         except tk.TclError:
             pass
 
+    try:
+        build = field_build.installed_build()
+    except (OSError, ValueError, RecursionError):
+        messagebox.showerror("Hardware checks", "Cannot verify this test build. Reinstall it before recording observations.", parent=app.root)
+        return None
+    host = field_build.LABELS[build["target"]] if build else PLATFORMS[-1]
     window = tk.Toplevel(app.root)
     app._hardware_acceptance_window = window
     window.title("Real-device acceptance · Anything Plays")
     window.transient(app.root)
     window.geometry("695x690")
-    window.minsize(510, 425)
+    window.minsize(660 if build else 510, 440)
 
     def close():
         app._hardware_acceptance_window = None
@@ -67,12 +74,14 @@ def show_hardware_acceptance(app):
     host_row = ttk.Frame(shell)
     host_row.pack(fill="x", pady=(0, 9))
     ttk.Label(host_row, text="Computer tested:").pack(side="left")
-    platform_var = tk.StringVar(master=window, value=PLATFORMS[-1])
+    platform_var = tk.StringVar(master=window, value=host)
     ttk.Combobox(
-        host_row, state="readonly", values=PLATFORMS,
+        host_row, state="disabled" if build else "readonly", values=PLATFORMS,
         textvariable=platform_var, width=25,
     ).pack(side="left", padx=(8, 0))
 
+    if build:
+        ttk.Label(host_row, text="3.3.1 QA · "+build["source_sha"][:10]).pack(side="right")
     holder = ttk.Frame(shell)
     holder.pack(fill="both", expand=True)
     canvas = tk.Canvas(holder, highlightthickness=0, borderwidth=0)
@@ -93,6 +102,10 @@ def show_hardware_acceptance(app):
 
     selections = {}
     for key, label, guidance in CHECKS:
+        if build and key == "installation":
+            label = "Side-by-side installation"
+            guidance = ("Launch the test app with fresh settings. Save a profile and reopen it. "
+                        "Check that the stable app and its settings still work separately.")
         group = ttk.LabelFrame(checklist_frame, text=label, padding=9)
         group.pack(fill="x", pady=(0, 7), padx=(0, 5))
         ttk.Label(
@@ -115,7 +128,7 @@ def show_hardware_acceptance(app):
     if preferences_path is not None:
         try:
             store = LocalAcceptanceProgress(
-                Path(preferences_path).with_name("physical_acceptance_progress.json")
+                Path(preferences_path).with_name(field_build.stem(build)+".json" if build else "physical_acceptance_progress.json")
             )
         except (ValueError, TypeError, OSError):
             pass
@@ -150,6 +163,9 @@ def show_hardware_acceptance(app):
                 status.set("No saved local checklist found. Selections are unchanged.")
             return
         platform_name, results = restored
+        if build and platform_name != host:
+            status.set("Saved results are for another platform. Nothing was loaded.")
+            return
         labels = {value: label for label, value in _CHOICES}
         for key, choice in selections.items():
             choice.set(labels[results[key]])
@@ -175,7 +191,7 @@ def show_hardware_acceptance(app):
 
     def copy_report():
         try:
-            report = build_report(platform_var.get(), selected_results())
+            report = field_build.observed(build, platform_var.get(), selected_results())
             payload = json.dumps(report, indent=2) + "\n"
         except (ValueError, KeyError, TypeError):
             status.set("Select a valid result for each check, then copy again.")
@@ -195,6 +211,21 @@ def show_hardware_acceptance(app):
             "Allowlisted manual results copied locally. Share only if you "
             "choose; Not tested never counts as a pass."
         )
+
+    def export_report():
+        name = filedialog.asksaveasfilename(parent=window, title="Save a new hardware report",
+                    defaultextension=".json", filetypes=[("JSON report","*.json")],
+                    initialfile="Hardware-"+build["target"]+"-"+build["source_sha"][:10]+".json")
+        if not name:
+            return
+        try:
+            field_build.export_new(name, build, platform_var.get(), selected_results())
+        except FileExistsError:
+            status.set("Choose a new filename. The existing report was kept.")
+        except (OSError, ValueError, KeyError):
+            status.set("Could not save the report. Choose a writable folder and a new name.")
+        else:
+            status.set("Hardware report saved locally. Nothing was uploaded.")
 
     def reset():
         for key, choice in selections.items():
@@ -223,6 +254,8 @@ def show_hardware_acceptance(app):
     ttk.Button(
         second, text="Delete saved progress", command=delete_progress,
     ).pack(side="left", padx=(8, 0))
+    if build:
+        ttk.Button(second, text="Export report…", command=export_report).pack(side="left", padx=8)
     ttk.Button(
         second, text="Close", command=close,
     ).pack(side="right")

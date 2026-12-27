@@ -103,6 +103,8 @@ def assemble(arch, stable, preview, receipt, revision, output):
             # inside the NEW app must retain their intended macOS structure.
             app = root/"AnythingPlays331Candidate.app"
             shutil.copytree(new_app, app, symlinks=True)
+            from anything_plays.field_build import write_marker
+            write_marker(app/"Contents/Resources", "macos-"+arch, revision)
             target_cores = app/"Contents/Resources/cores"
             no_links(target_cores)
             shutil.rmtree(target_cores)

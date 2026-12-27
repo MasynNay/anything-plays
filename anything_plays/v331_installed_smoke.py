@@ -84,6 +84,17 @@ def exercise_private_install(app, root, systems):
     restored.restore()
     if cold.raw!=PRIVATE_SAVE or legacy.read_bytes()!=OLD_SAVE or rom.read_bytes()!=ROM_BYTES:
         raise RuntimeError("Private SRAM cold restore or stable isolation failed")
+    from anything_plays.field_build import installed_build
+    from anything_plays.ui_hardware_acceptance import show_hardware_acceptance
+    build = installed_build()
+    if build is None:
+        raise RuntimeError("Missing private build marker")
+    checklist = show_hardware_acceptance(app)
+    root.update_idletasks()
+    if checklist is None or not checklist.winfo_exists():
+        raise RuntimeError("Hardware checklist failed to open")
+    checklist.destroy()
+    app._hardware_acceptance_window = None
     # Real frozen playground, not a mocked source import or an emulator session.
     from anything_plays.ui_control_playground import show_control_playground
     window=show_control_playground(app)
@@ -94,7 +105,7 @@ def exercise_private_install(app, root, systems):
     app._control_playground_window=None
     if not inert():
         raise RuntimeError("Synthetic QA activated live input")
-    return {"v331_frozen_identity_verified":True,
+    return {"v331_field_build":build,"v331_frozen_identity_verified":True,
             "v331_input_disarmed":True,
             "v331_native_console_routes":native_routes,
             "v331_private_sram_roundtrip":True,
