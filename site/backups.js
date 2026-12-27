@@ -52,6 +52,10 @@
   }
   async function check() {
     const current = reset();
+    if (game && (!game.size || game.size>64*1024*1024)) {
+      status("Choose a nonempty game file up to 64 MiB.",true);
+      return;
+    }
     if (!backups.length) {
       if (game) status("Game selected. Choose backups to compare.");
       return;
@@ -92,14 +96,17 @@
   }
   function select(files) {
     if (!files.length) return;
-    if (sample) clear();
     if (files.length>100) {
+      if (sample) clear();
       backups = [];
       reset();
       status("Choose at most 100 backups at a time. No files checked.",true);
       return;
     }
-    backups = Array.from(files);
+    // The input's FileList is live. Clear sample state only after taking a copy.
+    const selection = Array.from(files);
+    if (sample) clear();
+    backups = selection;
     check();
   }
   $("choose").onclick = ()=>$("packets").click();
