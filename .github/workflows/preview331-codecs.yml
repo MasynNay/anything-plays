@@ -26,27 +26,8 @@ jobs:
             curl -fsSL --retry 3 --max-time 220 -o "$name" "https://github.com/MasynNay/anything-plays/releases/download/v3.3.0/$name"
             python -c 'import sys; from pathlib import Path; from tools.v331_full_inputs import BASELINES,sha256; assert sha256(Path(sys.argv[1]))==BASELINES[sys.argv[2]][1]' "$name" "$target"
             7z l "$name" > files.txt
-            head -55 files.txt
-            if ! grep -iq libavutil files.txt; then
-              7z x -y "-o$target-disk" "$name"
-              volume=$(find "$target-disk" -type f -size +100M | head -1)
-              if [[ -n "$volume" ]]; then
-                7z l "$volume" > files.txt
-                head -45 files.txt
-                name="$volume"
-              fi
-            fi
-            if grep -iq libavutil files.txt; then
-              grep -iE 'libavutil|libavcodec|ffmpeg' files.txt | head -30
-              7z x -y "-o$target" "$name" -ir'!libavutil*.dylib'
-              find "$target" -name 'libavutil*.dylib' -type f -size +50k -exec strings {} \; > index.txt
-              grep -E '^[0-9][.][0-9]+([.][0-9]+)?$|--enable-|--disable-' index.txt | head -30
-            else
-              echo "Check the matching headless wheel for this architecture"
-              arch=${target#macos-}
-              if [[ "$arch" == x64 ]]; then arch=x86_64; fi
-              python -m pip download --only-binary=:all: --no-deps --platform "macosx_15_0_$arch" -d "$target" opencv-python-headless==4.14.0.94
-              unzip -p "$target/"*.whl '*libavutil*.dylib' | strings > index.txt
-              grep -E '^[0-9][.][0-9]+([.][0-9]+)?$|--enable-|--disable-' index.txt | head -30
-            fi
+            grep -iE 'cv2.*[.]so|libavutil|libavcodec|ffmpeg' files.txt
+            7z x -y "-o$target" "$name" -ir'!cv2*.so' -ir'!libavutil*.dylib'
+            find "$target" -type f -size +50k -exec strings {} \; > index.txt
+            grep -E '^[0-9][.][0-9]+([.][0-9]+)?$|--enable-|--disable-|FFMPEG:|avcodec:|avutil:|AVFoundation:' index.txt | cut -c1-240 | sed -n '1,50p'
           done
