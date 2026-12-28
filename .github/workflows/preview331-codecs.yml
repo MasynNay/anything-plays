@@ -1,0 +1,32 @@
+name: Inventory Preview 3 video libraries
+on:
+  push:
+    branches: [publish/preview331]
+    paths: ['.github/workflows/preview331-codecs.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.repository == 'MasynNay/anything-plays'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 3a2911baf825913f7d0ff6a25c1a3b96ec3c0d13
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Read version strings from the published Mac runtimes
+        run: |
+          set -euo pipefail
+          for target in macos-x64 macos-arm64; do
+            name="AnythingPlays-3.3.0-${target}.dmg"
+            curl -fsSL --retry 3 --max-time 220 -o "$name" "https://github.com/MasynNay/anything-plays/releases/download/v3.3.0/$name"
+            python -c 'import sys; from pathlib import Path; from tools.v331_full_inputs import BASELINES,sha256; assert sha256(Path(sys.argv[1]))==BASELINES[sys.argv[2]][1]' "$name" "$target"
+            7z l "$name" > files.txt
+            grep -iE 'libavutil|libavcodec|ffmpeg' files.txt | head -30
+            7z x -y "-o$target" "$name" -ir'!libavutil*.dylib'
+            find "$target" -name 'libavutil*.dylib' -type f -size +50k -exec strings {} \; | grep -E '^[0-9][.][0-9]+([.][0-9]+)?$|--enable-|--disable-' | head -30
+          done
