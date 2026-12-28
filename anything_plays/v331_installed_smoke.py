@@ -47,7 +47,10 @@ def verify_native_routes(systems, detached_emulator, core_root):
 
 def exercise_private_install(app, root, systems):
     """Verify actual running private GUI, native routing and private SRAM isolation."""
-    identity=make_identity("v331_candidate")
+    channel = current_identity()["channel"]
+    if channel not in ("v331_preview", "v331_candidate"):
+        raise RuntimeError("Isolated build required")
+    identity = make_identity(channel)
     if (not getattr(sys,"frozen",False) or current_identity()!=identity
             or root.title()!=identity["title"]
             or app.preferences_path!=Path.home()/".config"/identity["settings_namespace"]/"preferences.json"):
@@ -84,6 +87,34 @@ def exercise_private_install(app, root, systems):
     restored.restore()
     if cold.raw!=PRIVATE_SAVE or legacy.read_bytes()!=OLD_SAVE or rom.read_bytes()!=ROM_BYTES:
         raise RuntimeError("Private SRAM cold restore or stable isolation failed")
+    # Exercise the shipped backup writer and decoder on an isolated save.
+    if channel == "v331_preview":
+        import hashlib
+        import re
+        import cv2
+        import numpy as np
+        # Completely disabled backends may have no build-info row. Query
+        # the installed video registry too, without opening a physical camera.
+        flags = cv2.getBuildInformation()
+        ffmpeg = re.search(r"(?m)^\s*FFMPEG:\s*(\S+)", flags)
+        camera = {"win32": cv2.CAP_DSHOW, "darwin": cv2.CAP_AVFOUNDATION}.get(
+            sys.platform, cv2.CAP_V4L2
+        )
+        if ((ffmpeg and ffmpeg.group(1) != "NO")
+                or cv2.videoio_registry.hasBackend(cv2.CAP_FFMPEG)
+                or not cv2.videoio_registry.hasBackend(camera)):
+            raise RuntimeError("Expected native camera support with FFmpeg disabled")
+        frame = np.full((16, 16, 3), (0, 0, 255), dtype=np.uint8)
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        if cv2.countNonZero(cv2.inRange(hsv, (0, 200, 200), (10, 255, 255))) != 256:
+            raise RuntimeError("Packaged OpenCV failed color-mask test")
+        from anything_plays.save_recovery import create_backup, verify_backup
+        packet = folder / "preview.apsave"
+        create_backup(rom, "gba", "user", packet)
+        record = verify_backup(packet)
+        if (record["scope"] != "private"
+                or record["save_sha256"] != hashlib.sha256(PRIVATE_SAVE).hexdigest()):
+            raise RuntimeError("Preview backup did not preserve private data")
     from anything_plays.field_build import installed_build
     from anything_plays.ui_hardware_acceptance import show_hardware_acceptance
     build = installed_build()

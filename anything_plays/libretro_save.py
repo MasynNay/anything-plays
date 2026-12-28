@@ -15,7 +15,7 @@ import tempfile
 import time
 
 from anything_plays.preview_storage import (
-    is_v32_preview, is_v33_candidate, is_v331_candidate, checked_preview_directory,
+    is_v32_preview, is_v33_candidate, is_v331_candidate, is_v331_preview, checked_preview_directory,
 )
 
 # Libretro SRAM is normally tiny. Reject corrupt/hostile reported sizes
@@ -36,11 +36,20 @@ def _save_file_signature(info):
     )
 
 
+def _save_scope(linux):
+    if is_v331_preview():
+        return "3.3.1-preview" if linux else "Preview-3.3.1-Public"
+    if is_v331_candidate():
+        return "3.3.1-candidate" if linux else "Preview-3.3.1"
+    if is_v33_candidate():
+        return "3.3-candidate" if linux else "Preview-3.3"
+    return "3.2-preview" if linux else "Preview-3.2"
+
+
 def _user_save_directory():
     """Writable user saves; isolated private QA never reads stable progress."""
     preview = is_v32_preview() or is_v33_candidate() or is_v331_candidate()
-    scope = "Preview-3.3.1" if is_v331_candidate() else "Preview-3.3" if is_v33_candidate() else "Preview-3.2"
-    linux_scope = "3.3.1-candidate" if is_v331_candidate() else "3.3-candidate" if is_v33_candidate() else "3.2-preview"
+    scope = _save_scope(linux=sys.platform not in ("win32", "darwin")) if preview else None
     if sys.platform == "win32":
         root = os.environ.get("APPDATA")
         base = Path(root) if root else Path.home() / "AppData" / "Roaming"
@@ -55,7 +64,7 @@ def _user_save_directory():
     root = os.environ.get("XDG_DATA_HOME")
     base = Path(root) if root and Path(root).is_absolute() else Path.home() / ".local" / "share"
     return (checked_preview_directory(
-        base / "anything-plays" / linux_scope / "saves", linux_scope,
+        base / "anything-plays" / scope / "saves", scope,
     ) if preview else base / "anything-plays" / "saves")
 
 
@@ -78,9 +87,7 @@ def _checked_native_save_path(path):
     path = Path(path)
     if not (is_v32_preview() or is_v33_candidate() or is_v331_candidate()):
         return path
-    scope = ("Preview-3.3.1" if is_v331_candidate() else "Preview-3.3" if is_v33_candidate() else "Preview-3.2")
-    if sys.platform not in ("win32", "darwin"):
-        scope = "3.3.1-candidate" if is_v331_candidate() else "3.3-candidate" if is_v33_candidate() else "3.2-preview"
+    scope = _save_scope(linux=sys.platform not in ("win32", "darwin"))
     return checked_preview_directory(path, scope)
 
 
