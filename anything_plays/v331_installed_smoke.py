@@ -93,9 +93,17 @@ def exercise_private_install(app, root, systems):
         import re
         import cv2
         import numpy as np
+        # Completely disabled backends may have no build-info row. Query
+        # the installed video registry too, without opening a physical camera.
         flags = cv2.getBuildInformation()
-        if not re.search(r"(?m)^\s*FFMPEG:\s+NO\s*$", flags):
-            raise RuntimeError("Expected camera-only OpenCV in Preview 3")
+        ffmpeg = re.search(r"(?m)^\s*FFMPEG:\s*(\S+)", flags)
+        camera = {"win32": cv2.CAP_DSHOW, "darwin": cv2.CAP_AVFOUNDATION}.get(
+            sys.platform, cv2.CAP_V4L2
+        )
+        if ((ffmpeg and ffmpeg.group(1) != "NO")
+                or cv2.videoio_registry.hasBackend(cv2.CAP_FFMPEG)
+                or not cv2.videoio_registry.hasBackend(camera)):
+            raise RuntimeError("Expected native camera support with FFmpeg disabled")
         frame = np.full((16, 16, 3), (0, 0, 255), dtype=np.uint8)
         hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
         if cv2.countNonZero(cv2.inRange(hsv, (0, 200, 200), (10, 255, 255))) != 256:
