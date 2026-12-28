@@ -65,8 +65,7 @@ def show_hardware_acceptance(app):
     ttk.Label(
         shell, text=(
             "Mark only tests you personally performed. A validated local "
-            "checklist is restored if you saved one; otherwise results start "
-            "Not tested. This is never automatic hardware certification."
+            "checklist is restored if you saved one. Untested items stay open."
         ),
         wraplength=630, justify="left",
     ).pack(anchor="w", pady=(4, 10))
@@ -81,7 +80,7 @@ def show_hardware_acceptance(app):
     ).pack(side="left", padx=(8, 0))
 
     if build:
-        ttk.Label(host_row, text="3.3.1 QA · "+build["source_sha"][:10]).pack(side="right")
+        ttk.Label(host_row, text=build["version"]+" · "+build["source_sha"][:10]).pack(side="right")
     holder = ttk.Frame(shell)
     holder.pack(fill="both", expand=True)
     canvas = tk.Canvas(holder, highlightthickness=0, borderwidth=0)
@@ -101,6 +100,16 @@ def show_hardware_acceptance(app):
     )
 
     selections = {}
+    groups = {}
+
+    def reveal(key):
+        # Canvas contents otherwise disappear offscreen during keyboard navigation.
+        canvas.update_idletasks()
+        top = groups[key].winfo_y()
+        height = max(1, checklist_frame.winfo_height())
+        if top < canvas.canvasy(0) or top + groups[key].winfo_height() > canvas.canvasy(canvas.winfo_height()):
+            canvas.yview_moveto(top / height)
+
     for key, label, guidance in CHECKS:
         if build and key == "installation":
             label = "Side-by-side installation"
@@ -113,11 +122,39 @@ def show_hardware_acceptance(app):
         ).pack(anchor="w", fill="x")
         choice = tk.StringVar(master=window, value=_CHOICES[0][0])
         selections[key] = choice
-        ttk.Combobox(
+        groups[key] = group
+        picker = ttk.Combobox(
             group, textvariable=choice, state="readonly",
             values=tuple(label for label, _ in _CHOICES),
             width=29,
-        ).pack(anchor="w", pady=(6, 0))
+        )
+        picker.pack(anchor="w", pady=(6, 0))
+        picker.bind("<FocusIn>", lambda event, key=key: reveal(key))
+
+    counts = tk.StringVar(master=window)
+
+    def refresh(*_):
+        values = [var.get() for var in selections.values()]
+        counts.set("  ·  ".join(
+            f"{values.count(label)} {name}" for (label, _), name in
+            zip(_CHOICES, ("untested", "passed", "failed", "N/A"))
+        ))
+
+    def next_open():
+        for key, choice in selections.items():
+            if choice.get() == _CHOICES[0][0]:
+                reveal(key)
+                groups[key].winfo_children()[-1].focus_set()
+                return
+        status.set("All checks have an outcome. Review any failures before sharing.")
+
+    for choice in selections.values():
+        choice.trace_add("write", refresh)
+    refresh()
+    summary = ttk.Frame(shell)
+    summary.pack(fill="x", pady=(5, 0))
+    ttk.Label(summary, textvariable=counts).pack(side="left")
+    ttk.Button(summary, text="Next untested", command=next_open).pack(side="right")
 
     status = tk.StringVar(
         master=window,

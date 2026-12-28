@@ -47,7 +47,10 @@ def verify_native_routes(systems, detached_emulator, core_root):
 
 def exercise_private_install(app, root, systems):
     """Verify actual running private GUI, native routing and private SRAM isolation."""
-    identity=make_identity("v331_candidate")
+    channel = current_identity()["channel"]
+    if channel not in ("v331_preview", "v331_candidate"):
+        raise RuntimeError("Isolated build required")
+    identity = make_identity(channel)
     if (not getattr(sys,"frozen",False) or current_identity()!=identity
             or root.title()!=identity["title"]
             or app.preferences_path!=Path.home()/".config"/identity["settings_namespace"]/"preferences.json"):
@@ -84,6 +87,16 @@ def exercise_private_install(app, root, systems):
     restored.restore()
     if cold.raw!=PRIVATE_SAVE or legacy.read_bytes()!=OLD_SAVE or rom.read_bytes()!=ROM_BYTES:
         raise RuntimeError("Private SRAM cold restore or stable isolation failed")
+    # Exercise the shipped backup writer and decoder on an isolated save.
+    if channel == "v331_preview":
+        import hashlib
+        from anything_plays.save_recovery import create_backup, verify_backup
+        packet = folder / "preview.apsave"
+        create_backup(rom, "gba", "user", packet)
+        record = verify_backup(packet)
+        if (record["scope"] != "private"
+                or record["save_sha256"] != hashlib.sha256(PRIVATE_SAVE).hexdigest()):
+            raise RuntimeError("Preview backup did not preserve private data")
     from anything_plays.field_build import installed_build
     from anything_plays.ui_hardware_acceptance import show_hardware_acceptance
     build = installed_build()

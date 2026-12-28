@@ -6,7 +6,7 @@ import platform
 import re
 import sys
 
-from anything_plays.build_identity import current_identity
+from anything_plays.build_identity import current_identity, make_identity
 from anything_plays.hardware_acceptance import build_report
 
 MARKER = "v331-field.json"
@@ -14,26 +14,31 @@ LABELS = {"linux-x64":"Linux x64", "macos-arm64":"macOS Apple Silicon",
           "macos-x64":"macOS Intel", "windows-x64":"Windows x64"}
 
 
-def identity(target, source, run, attempt):
+PREVIEW = make_identity("v331_preview")["version"]
+
+
+def identity(target, source, run, attempt, version="3.3.1-qa"):
+    if version not in ("3.3.1-qa", PREVIEW):
+        raise ValueError("Unexpected field version")
     if (type(target) is not str or target not in LABELS or type(source) is not str
             or not re.fullmatch("[0-9a-f]{40}",source)
             or any(type(v) is not str or not re.fullmatch("[1-9][0-9]{0,18}",v)
                    for v in (run,attempt))):
         raise ValueError("Invalid field build")
-    return dict(target=target, source_sha=source, run=run, attempt=attempt, version="3.3.1-qa")
+    return dict(target=target, source_sha=source, run=run, attempt=attempt, version=version)
 
 
 def validate(row):
     if type(row) is not dict:
         raise ValueError("Missing build information")
-    clean = identity(row.get("target"),row.get("source_sha"),row.get("run"),row.get("attempt"))
+    clean = identity(row.get("target"),row.get("source_sha"),row.get("run"),row.get("attempt"),row.get("version"))
     if row != clean:
         raise ValueError("Unexpected build information")
     return clean
 
 
-def from_job(target, source):
-    return identity(target,source,os.environ["GITHUB_RUN_ID"],os.environ["GITHUB_RUN_ATTEMPT"])
+def from_job(target, source, version="3.3.1-qa"):
+    return identity(target,source,os.environ["GITHUB_RUN_ID"],os.environ["GITHUB_RUN_ATTEMPT"], version)
 
 
 def write_marker(resources, target, source):
@@ -62,7 +67,10 @@ def read_marker(path, target):
 
 
 def installed_build():
-    if not getattr(sys,"frozen",False) or current_identity()["channel"] != "v331_candidate":
+    if not getattr(sys, "frozen", False):
+        return None
+    app = current_identity()
+    if app["channel"] not in ("v331_candidate", "v331_preview"):
         return None
     executable = Path(sys.executable).resolve()
     folder = executable.parent
@@ -70,11 +78,14 @@ def installed_build():
         folder = folder.parent/"Resources"
     path = folder/MARKER
     # Minimal internal shell builds have no field marker.
-    if not path.exists() and not path.is_symlink():
+    if app["channel"] == "v331_candidate" and not path.exists() and not path.is_symlink():
         return None
     system = {"darwin":"macos","win32":"windows","linux":"linux"}.get(sys.platform)
     arch = {"x86_64":"x64","amd64":"x64","arm64":"arm64","aarch64":"arm64"}.get(platform.machine().lower())
-    return read_marker(path, f"{system}-{arch}")
+    build = read_marker(path, f"{system}-{arch}")
+    if build["version"] != app["version"]:
+        raise ValueError("Field report belongs to another channel")
+    return build
 
 
 def stem(build):

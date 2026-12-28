@@ -61,6 +61,14 @@ IDENTITIES = {
         "settings_namespace": "anything-plays-331-candidate",
         "public_release_approved": False,
     },
+    # Preview installers share neither stable nor internal QA storage.
+    "v331_preview": {
+        "version": "3.3.1-preview.3",
+        "channel": "v331_preview",
+        "title": "Anything Plays 3.3.1 · Preview 3",
+        "settings_namespace": "anything-plays-331-preview",
+        "public_release_approved": False,
+    },
     "v33_candidate": {
         "version": "3.3.0-qa",
         "channel": "v33_candidate",

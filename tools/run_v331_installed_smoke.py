@@ -61,12 +61,12 @@ def validate_inputs(target,installer,receipt,source_sha):
     return digest
 
 
-def verify(home,report,target):
+def verify(home,report,target, *, namespace=NAMESPACE):
     home=Path(home)
     validate_report(report,target)
     if any(report.get(k) is not True for k in TRUE_FIELDS) or report.get("v331_native_console_routes")!=18:
         raise ValueError("Installed 3.3.1 runtime checks incomplete")
-    private=home/PRIVATE
+    private=home/".config"/namespace
     if not private.is_dir() or private.is_symlink():
         raise ValueError("Private preferences missing")
     for rel,data in CANARIES.items():

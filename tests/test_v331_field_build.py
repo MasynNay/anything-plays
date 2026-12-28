@@ -75,6 +75,10 @@ class FieldTests(unittest.TestCase):
             self.assertEqual(combos[1].get(),"Not tested")
             combos[1].set("Fail — needs work")
             buttons = {w.cget("text"):w for w in widgets(window) if isinstance(w,ttk.Button)}
+            buttons["Next untested"].invoke()
+            root.update_idletasks()
+            labels = [w.cget("text") for w in widgets(window) if isinstance(w, ttk.Label)]
+            self.assertTrue(any("11 untested" in str(label) and "1 failed" in str(label) for label in labels))
             buttons["Save progress locally"].invoke()
             self.assertTrue((base/(field.stem(BUILD)+".json")).exists())
             self.assertEqual(old.load()[0],"Windows x64")
