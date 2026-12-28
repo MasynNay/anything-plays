@@ -167,7 +167,9 @@ Bright, even lighting and a distinctive target color usually make camera trackin
 
 ### Run from source
 
-**[3.3.1 Preview 2 (source only)](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.1-preview.2)** adds **Check listed backups** to the Save Recovery Center. It finds backups for the selected game, groups identical saves and flags packets that fail verification. Restore and undo remain limited to supported Game Boy and Game Boy Color battery saves on Linux. Start with a disposable copy, pause save syncing and follow the [recovery guide](https://github.com/MasynNay/anything-plays/blob/d18e852822aec012de56a41cb5ad0abb8e589714/docs/SAVE_RECOVERY.md). The preview includes no installers or native cores.
+**[3.3.1 Preview 3](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.1-preview.3)** now has separate desktop installers. Test two-object controls, compare layouts in Tracking Studio and verify backups in Save Recovery Center. The preview uses its own profile and saves. Use a copy of a game you own. To record a test, open **Check my setup → Record real-device checks**. Results stay local unless you share them.
+
+**Preview downloads** · [Windows x64](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/AnythingPlaysSetup-3.3.1-preview.3.exe) · [Linux x64](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/anything-plays-331-preview_3.3.1~preview3_amd64.deb) · [Mac · Apple silicon](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/AnythingPlays-3.3.1-preview.3-macos-arm64.dmg) · [Mac · Intel](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/AnythingPlays-3.3.1-preview.3-macos-x64.dmg) · [SHA-256](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/SHA256SUMS.txt) · [Installation and limits](docs/releases/PREVIEW_331.md)
 
 Use **Python 3.12 or 3.13**, Tkinter and the dependencies listed in the repository.
 

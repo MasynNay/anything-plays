@@ -16,7 +16,14 @@
 | **3.2.0** | **Public stable, November 15, 2026** | Guided onboarding, camera calibration, controller/keyboard setup, portable control backups and Undo, privacy-safe diagnostics; 11 original native cores / 18 console profiles, four native installers and verified 3.1.x upgrade path |
 | **3.2 maintenance** | Source merged November 15, 2026 | Camera/controller recovery, ROM handoff and GameCube GPU/A/V diagnostics in [PR #245](https://github.com/MasynNay/anything-plays/pull/245); **not yet included in the published v3.2.0 binaries** |
 | **3.3.0** | **Public stable, November 21, 2026** | Stream Mode frame-lock isolation, bounded Tk cadence and input-latency diagnostics, camera/controller failure recovery, GameCube GPU preview/PCM observability; verified four-platform full-native installers / 11 core families / 18 console profiles |
-| **3.3.1** | [Preview 2](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.1-preview.2) · source only | Check listed backups and group identical saves. Reviewed Linux GB/GBC restore and undo. Automated upgrade and rollback tests passed on all four targets with synthetic saves. Hardware testing and redistribution review remain open. |
+| **3.3.1** | [Preview 3](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.1-preview.3) · side-by-side installers | Separate settings, saves and system data. Backup checks, two-object controls, Tracking Studio and build-specific hardware reports. Keep 3.3.0 for daily use. |
+
+### Preview 3 testing
+
+[Installation guide and limitations](releases/PREVIEW_331.md) · [Native installer checks](https://github.com/MasynNay/anything-plays/actions/runs/52196147744)
+
+Open **Check my setup → Record real-device checks** to review test counts and jump to the next untested item. The export identifies the preview version, platform, source revision and build attempt. It contains no video or device identifiers. Test physical cameras, USB and Bluetooth controllers, GameCube graphics and audio, OBS and long sessions. The preview has its own save location and does not enable restore into stable saves. The stable upgrade requires separate production packaging, verification and distribution review.
+
 
 The current [3.3.0 public stable release](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.0) ships four verified full-native desktop installers plus a source companion, SHA-256 manifest, QA report and source-access notes. Exact reviewed application source: `32c66632e30570f142aa992791ed44bdb1fad3aa`. The [full-native four-platform QA passed](https://github.com/MasynNay/anything-plays/actions/runs/44933612513) and [exact eight-asset publication succeeded](https://github.com/MasynNay/anything-plays/actions/runs/44934077937). [3.2.0 remains available](https://github.com/MasynNay/anything-plays/releases/tag/v3.2.0) as the previous stable rollback.
 
@@ -26,7 +33,7 @@ The current [3.3.0 public stable release](https://github.com/MasynNay/anything-p
 
 The source-only milestones [#315](https://github.com/MasynNay/anything-plays/pull/315), [#317](https://github.com/MasynNay/anything-plays/pull/317), and [#318](https://github.com/MasynNay/anything-plays/pull/318) are merged to main. They provide optional independent secondary zones, 1–5-frame press confirmation, secondary Color 2 tolerance/area/count tuning with preview and Undo, and a privacy-safe annotated calibration sample laboratory. The existing layouts and original design remain intact. These are **not yet in 3.3.0 binaries**; independently verify their integrated main-branch CI and real devices before packaging.
 
-The next quality-of-release increment is an optional **real-device acceptance checklist** in Check my setup. It records explicit pass/fail/not-tested/not-applicable results for actual installers, camera controls, physical controllers, saves, GameCube A/V, OBS and endurance, without copying device names, paths or imagery. See [field acceptance guide](V3_3_FIELD_ACCEPTANCE.md). Its entries are human observations, **not automated certification**; one passing host cannot sign off four targets or legal redistribution.
+Preview 3 includes an optional **real-device acceptance checklist** in Check my setup. It records explicit pass/fail/not-tested/not-applicable results for actual installers, camera controls, physical controllers, saves, GameCube A/V, OBS and endurance, without copying device names, paths or imagery. See [field acceptance guide](V3_3_FIELD_ACCEPTANCE.md). Its entries are human observations, **not automated certification**; one passing host cannot sign off four targets or legal redistribution.
 
 ## Continuing: 3.3.0 — Field compatibility and maintenance
 
