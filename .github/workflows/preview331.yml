@@ -1,19 +1,21 @@
 name: Preview 3 installer validation
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches: [publish/preview331]
     paths:
       - '.github/workflows/preview331.yml'
+      - 'tools/preview331_inputs.py'
+      - 'anything_plays/v331_installed_smoke.py'
       - 'tools/build_preview331.py'
       - 'packaging/preview331.iss'
 permissions:
   contents: read
 concurrency:
-  group: preview331-${{ github.event.pull_request.number }}
+  group: preview331-camera-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
-    if: github.repository == 'MasynNay/anything-plays' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/v331-preview3'
+    if: github.repository == 'MasynNay/anything-plays' && github.ref == 'refs/heads/publish/preview331'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -22,15 +24,15 @@ jobs:
         include:
           - {target: linux-x64, runner: ubuntu-24.04}
           - {target: windows-x64, runner: windows-latest}
-          - {target: macos-arm64, runner: macos-15}
-          - {target: macos-x64, runner: macos-15-intel}
+          - {target: macos-arm64, runner: macos-26}
+          - {target: macos-x64, runner: macos-26-intel}
     env:
-      QA_SHA: ${{ github.event.pull_request.head.sha }}
+      QA_SHA: ${{ github.sha }}
       TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -56,6 +58,8 @@ jobs:
           python -m unittest discover -s tests -p test_v331_preview.py -v
           name=$(python -c 'import os; from tools.v331_full_inputs import BASELINES; print(BASELINES[os.environ["TARGET"]][0])')
           curl --fail --location --retry 3 --connect-timeout 20 --max-time 300 --output "$name" "https://github.com/MasynNay/anything-plays/releases/download/v3.3.0/$name"
+          camera=$(python -c 'import os; from tools.preview331_inputs import CLEAN; print(CLEAN[os.environ["TARGET"]][0])')
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 300 --output "$camera" "https://github.com/MasynNay/anything-plays/releases/download/v3.1.0/$camera"
       - name: Build and launch packaged app, compare runtime and test isolated saves
         shell: bash
         run: python -m tools.build_preview331 "$TARGET"

@@ -1,4 +1,4 @@
-"""Build independent Preview 3 installers using the verified 3.3.0 runtime."""
+"""Build independent Preview 3 installers using the camera-only 3.1.0 runtime."""
 import hashlib
 import json
 import os
@@ -17,8 +17,9 @@ from tools.assemble_v31_full_windows import iscc, source_app, unpack
 from tools.probe_v30_installed_desktop_window import run
 from tools.run_v331_installed_smoke import seed, verify
 from tools.v331_full_inputs import BASELINES, sha256
+from tools.preview331_inputs import CLEAN
 from tools.v331_source_access import installed
-from tools.v33_full_native_link import audit
+from tools.v33_full_native_link import audit, core_files
 from tools.verify_v31_rc import validate_staged_identity
 
 CHANNEL = "v331_preview"
@@ -143,7 +144,7 @@ def assemble(old, root, exe, build, installer):
     else:
         app = root / "deb/opt" / PACKAGE
     shutil.copytree(old, app, symlinks=True, ignore=shutil.ignore_patterns("unins000.*"))
-    marker = app / validate_staged_identity(app, channel="v33_stable_candidate")
+    marker = app / validate_staged_identity(app, channel="final_candidate")
     marker.unlink()
     marker.write_text(json.dumps(IDENTITY), encoding="utf-8")
     with (resources(app) / field_build.MARKER).open("x", encoding="utf-8") as file:
@@ -192,18 +193,32 @@ def main(target):
     if os.environ["QA_SHA"] != source:
         raise ValueError("Wrong revision")
     build = field_build.from_job(target, source, IDENTITY["version"])
-    name, digest = BASELINES[target]
+    name, digest = CLEAN[target]
     baseline = Path(name).resolve()
-    if sha256(baseline) != digest:
-        raise ValueError("Unrecognized 3.3.0 baseline")
+    stable_name, stable_digest = BASELINES[target]
+    stable = Path(stable_name).resolve()
+    if sha256(baseline) != digest or sha256(stable) != stable_digest:
+        raise ValueError("Unrecognized camera or stable baseline")
     out = Path("out").resolve()
     out.mkdir()
     installer = out / NAMES[target]
     exe = freeze()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
+        def emulator_files(bundle):
+            return {p.name: sha256(p) for p in core_files(resources(bundle) / "cores", target)}
+
+        stable_app = extract(stable, root / "stable", False)
+        validate_staged_identity(stable_app, channel="v33_stable_candidate")
+        latest = emulator_files(stable_app)
         old = extract(baseline, root / "old", False)
-        original = inventory(old, "v33_stable_candidate")
+        original = inventory(old, "final_candidate")
+        if emulator_files(old) != latest:
+            raise ValueError("Camera baseline does not preserve the 3.3.0 core libraries")
+        forbidden = ("libavcodec", "libavformat", "libavutil", "libswscale", "libswresample",
+                     "opencv_videoio_ffmpeg", "libx264", "libx265")
+        if any(Path(entry).name.lower().startswith(forbidden) for entry in original):
+            raise ValueError("Unexpected video codec libraries")
         executable = assemble(old, root, exe, build, installer)
         before = sha256(installer)
         app = extract(installer, root / "installed", True)
@@ -211,6 +226,8 @@ def main(target):
         if current != original:
             delta = [k for k in current.keys() | original.keys() if current.get(k) != original.get(k)]
             raise ValueError(f"Runtime changes in {len(delta)} entries: {sorted(delta)[:8]}")
+        if emulator_files(app) != latest:
+            raise ValueError("Preview core mismatch")
         if sha256(binary(app)) != executable:
             raise ValueError("Packaged executable mismatch")
         cores = resources(app) / "cores"
@@ -224,7 +241,9 @@ def main(target):
             raise ValueError("Installer changed during QA")
         fingerprint = hashlib.sha256(json.dumps(original, sort_keys=True).encode()).hexdigest()
         receipt = dict(build=build, installer=installer.name, sha256=before, size=installer.stat().st_size,
-                       baseline_sha256=digest, unchanged_entries=len(original), inventory_sha256=fingerprint,
+                       baseline_sha256=stable_digest, camera_runtime_sha256=digest,
+                       ffmpeg_disabled=True, stable_core_hashes=latest,
+                       unchanged_entries=len(original), inventory_sha256=fingerprint,
                        native_cores=11, python_notices=len(check["notices"]), packages=check["packages"],
                        checks=tests, isolated_backup_verified=True, channel=CHANNEL)
         data = json.dumps(receipt, sort_keys=True, indent=2)

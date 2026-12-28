@@ -90,6 +90,16 @@ def exercise_private_install(app, root, systems):
     # Exercise the shipped backup writer and decoder on an isolated save.
     if channel == "v331_preview":
         import hashlib
+        import re
+        import cv2
+        import numpy as np
+        flags = cv2.getBuildInformation()
+        if not re.search(r"(?m)^\s*FFMPEG:\s+NO\s*$", flags):
+            raise RuntimeError("Expected camera-only OpenCV in Preview 3")
+        frame = np.full((16, 16, 3), (0, 0, 255), dtype=np.uint8)
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        if cv2.countNonZero(cv2.inRange(hsv, (0, 200, 200), (10, 255, 255))) != 256:
+            raise RuntimeError("Packaged OpenCV failed color-mask test")
         from anything_plays.save_recovery import create_backup, verify_backup
         packet = folder / "preview.apsave"
         create_backup(rom, "gba", "user", packet)
