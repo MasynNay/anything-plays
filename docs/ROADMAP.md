@@ -1,10 +1,43 @@
-# Anything Plays — Product roadmap
+# Anything Plays roadmap
 
-**If it moves, it plays.** Anything Plays is a free desktop application that turns locally tracked camera movement into controls for classic games. This is the current **post-3.3.0 stable** product plan, not a list of unverified feature promises.
+**Development paused · December 27, 2026**
 
-[Official website](https://anythingplays.masynnay.com/) · [Download stable 3.3.0](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.0) · [Report an issue](https://github.com/MasynNay/anything-plays/issues) · [Architecture](ARCHITECTURE.md)
+[Download stable 3.3.0](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.0) · [Resume development](development/CONTINUE_HERE.md) · [Hardware testing](V3_3_FIELD_ACCEPTANCE.md)
 
-## Release history and current status
+The next milestone is a tested 3.3.1 build that can run alongside stable without changing anyone’s settings or saves. There is no release deadline.
+
+## Where things stand
+
+| Version | Availability | What to use it for |
+| --- | --- | --- |
+| **3.3.0** | [Stable installers](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.0) for Windows, Linux, Apple silicon and Intel Mac | Everyday play across 18 console profiles and 11 native cores. [3.2.0](https://github.com/MasynNay/anything-plays/releases/tag/v3.2.0) remains available for rollback. |
+| **3.3.1 Preview 2** | [Public source only](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.1-preview.2) | [Check and compare save backups](SAVE_RECOVERY.md). Restore and undo are limited to supported GB/GBC saves on Linux. |
+| **3.3.1 development** | `main` | Tracking Studio, independent second-object controls, library tools, save recovery and a local hardware checklist. Closing the checklist offers to save edits. Stored field results must match the installed build. |
+| **Preview 3** | [Installer work #365](https://github.com/MasynNay/anything-plays/pull/365) and [website work #364](https://github.com/MasynNay/anything-plays/pull/364) remain open | Four [automated builds](https://github.com/MasynNay/anything-plays/actions/runs/52198490580) passed before the checklist fixes. Preview 3 has no public release at this checkpoint. |
+
+## Start here when development resumes
+
+**First session** — Follow the [restart guide](development/CONTINUE_HERE.md) to test #365 together with current `main`. Save and reopen one checklist and confirm that a different build starts untested. Preserve the stable downloads, original artwork and local-only operation.
+
+| Order | Work | Done when |
+| --- | --- | --- |
+| 1 | Finish the isolated preview | Resolve the older installer checks and rerun cancelled Apple Silicon tests. Rebuild all four packages from one revision. Verify the build records, backup round trip, stable data isolation and all 18 console routes. |
+| 2 | Test real equipment | Record camera loss and recovery, independent P1/P2 release, USB and Bluetooth reconnects, game switching and saves. Verify GameCube video, audible sound and restart, 10 minutes of OBS capture and a 30-minute session with camera and controller. Record gaps in [#247](https://github.com/MasynNay/anything-plays/issues/247). |
+| 3 | Review and release the preview | Review bundled components, notices and matching sources. After approval, verify every public installer and checksum, including the Linux filename. Only then update the site and README with the verified links. |
+| 4 | Evaluate a stable upgrade | Repeat [upgrade and rollback tests](V3_3_1_INSTALLED_SET_AND_UPGRADE_GATE.md) with the final stable packages. Confirm newer saves survive rollback. Resolve hardware regressions and review the final package hashes before changing the stable channel. |
+
+## After 3.3.1
+
+- **Save recovery** — Validate more cartridge formats against actual core memory. Extend restore to another OS only after testing safe replacement, interruption and undo.
+- **Tracking and accessibility** — Compare two layouts against the same movement recipe, show why inputs were suppressed and test keyboard-only setup with larger targets.
+- **Streaming and performance** — Use [GameCube timing](V3_3_GAMECUBE_PERFORMANCE.md) and [Stream Mode measurements](V3_3_STREAM_CADENCE.md) to reproduce issues from real sessions. Keep OBS encoder statistics separate from app refresh timing.
+
+<details>
+<summary>Earlier milestones, release history and research ideas</summary>
+
+These notes preserve the planning history. Use the checkpoint above for current priorities and release status.
+
+## Release history
 
 | Version | Status | What shipped |
 | --- | --- | --- |
@@ -197,7 +230,7 @@ Do not treat this list as a promise of a specific version or release date. Prior
 
 ## Historical engineering log
 
-The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1, RC2, source-wheel and native-library testing, most of which preceded the successful public stable release. That complete snapshot is preserved in [the pre-3.1-stable roadmap archive](development/ROADMAP_PRE_3_1_STABLE_ARCHIVE.md). Current release evidence is in [3.1 acceptance](V3_1_RELEASE_ACCEPTANCE.md) and the [engineering checkpoint](development/CONTINUE_HERE.md). Those records remain available without burying the current product roadmap.
+The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1, RC2, source-wheel and native-library testing, most of which preceded the successful public stable release. That complete snapshot is preserved in [the pre-3.1-stable roadmap archive](development/ROADMAP_PRE_3_1_STABLE_ARCHIVE.md). Earlier release evidence is in [3.1 acceptance](V3_1_RELEASE_ACCEPTANCE.md) and the [engineering journal](development/CONTINUE_HERE_3_0_3_1.md). Those records remain available without burying the current product roadmap.
 
 
 ### 3.3.1 release assembly milestones (development)
@@ -235,3 +268,5 @@ The prior roadmap contained a detailed chronological record of 3.1 Preview, RC1,
 - **Game resume dashboard:** explicitly choose a recent game from the current scan, distinguish battery-backed saves from save states, and surface core or save compatibility before launch. No automatic launching or save replacement.
 - **Tracking replay recipes:** compare generated multi-object motion sequences against two named control layouts with a compact per-player action timeline. Keep camera footage out of exported recipes by default.
 - **Privacy-first optional persistent journal:** separate opt-in after session-only validation, versioned bounded storage, explicit history deletion and export controls. Count only observed successful sessions; do not estimate active playtime from window visibility alone.
+
+</details>

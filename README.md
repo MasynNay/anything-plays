@@ -219,11 +219,9 @@ anything-plays/
 
 ## Development roadmap
 
-Anything Plays is actively maintained. The [public roadmap](docs/ROADMAP.md) separates released functionality from ongoing reliability work and future proposals.
+**Development is temporarily paused.** [3.3.0](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.0) remains the stable download. The next step is to verify the 3.3.1 preview alongside stable, including separate saves, profiles and hardware test results.
 
-**Current priorities:** GameCube GPU performance and long-session stability, more camera and save compatibility testing, and better setup diagnostics. Camera calibration and portable profiles shipped in 3.2; future work targets runtime compatibility and performance.
-
-[Read the roadmap](docs/ROADMAP.md) · [Browse development issues](https://github.com/MasynNay/anything-plays/issues)
+[Roadmap and current status](docs/ROADMAP.md) · [Resume development](docs/development/CONTINUE_HERE.md) · [Open issues](https://github.com/MasynNay/anything-plays/issues)
 
 ## Development and testing
 

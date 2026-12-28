@@ -6,10 +6,13 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from anything_plays import field_build
 from anything_plays.hardware_acceptance import CHECKS, empty_results
 from anything_plays.hardware_acceptance_progress import (
     LocalAcceptanceProgress, MAX_PROGRESS_BYTES, FORMAT, VERSION,
 )
+
+BUILD = field_build.identity("linux-x64", "a" * 40, "101", "1")
 
 
 class ProgressStoreTests(unittest.TestCase):
@@ -59,6 +62,48 @@ class ProgressStoreTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.store.load()
                 self.assertEqual(self.path.read_text(encoding="utf-8"), invalid)
+
+    def test_renamed_progress_cannot_credit_another_build_or_generic_session(self):
+        original = self.path.with_name(field_build.stem(BUILD) + ".json")
+        bound = LocalAcceptanceProgress(original, build=BUILD)
+        observations = dict(empty_results(), installation="pass", obs_capture="fail")
+        bound.save("Linux x64", observations)
+        self.assertEqual(bound.load(), ("Linux x64", observations))
+        raw = original.read_bytes()
+        self.assertLessEqual(len(raw), MAX_PROGRESS_BYTES)
+        self.assertEqual(json.loads(raw)["field_build"], BUILD)
+        self.path.write_bytes(raw)
+        with self.assertRaises(ValueError):
+            self.store.load()
+        for change in ({"attempt": "2"}, {"run": "102"}, {"source_sha": "b" * 40},
+                       {"target": "windows-x64"}):
+            with self.subTest(change=change):
+                other = dict(BUILD, **change)
+                copied = original.with_name(field_build.stem(other) + ".json")
+                copied.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    LocalAcceptanceProgress(copied, build=other).load()
+                self.assertEqual(copied.read_bytes(), raw)
+
+    def test_unbound_legacy_and_malformed_data_never_become_field_results(self):
+        field = LocalAcceptanceProgress(self.path, build=BUILD)
+        results = dict(empty_results(), camera_permission="pass")
+        self.store.save("Linux x64", results)
+        legacy = self.path.read_bytes()
+        with self.assertRaises(ValueError):
+            field.load()
+        with self.assertRaises(ValueError):
+            field.save("Windows x64", results)
+        self.assertEqual(self.path.read_bytes(), legacy)
+        self.assertEqual(self.store.load(), ("Linux x64", results))
+        field.save("Linux x64", results)
+        document = json.loads(self.path.read_bytes())
+        for changes in ({"version": 2.0}, {"field_build": dict(BUILD, device="private")},
+                        {"field_build": dict(BUILD, version="3.3.0")}, {"platform": "Windows x64"}):
+            with self.subTest(changes=changes):
+                self.path.write_text(json.dumps(dict(document, **changes)), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    field.load()
 
     def test_invalid_save_preserves_existing_complete_document(self):
         clean = empty_results()
@@ -113,6 +158,67 @@ class RealTkProgressTests(unittest.TestCase):
         for child in widget.winfo_children():
             yield child
             yield from RealTkProgressTests.descendants(child)
+
+    def controls(self):
+        from tkinter import ttk
+        from anything_plays.ui_hardware_acceptance import show_hardware_acceptance
+        window = show_hardware_acceptance(self.app)
+        buttons = {w.cget("text"): w for w in self.descendants(window)
+                   if isinstance(w, ttk.Button)}
+        combos = [w for w in self.descendants(window) if isinstance(w, ttk.Combobox)]
+        return window, buttons, combos
+
+    @patch.object(field_build, "installed_build", return_value=BUILD)
+    @patch("tkinter.messagebox.askyesnocancel")
+    def test_close_can_cancel_retry_failed_save_and_reopen_same_build(self, ask, _build):
+        window, buttons, combos = self.controls()
+        target = self.app.preferences_path.with_name(field_build.stem(BUILD) + ".json")
+        combos[1].set("Pass — I observed this")
+        ask.return_value = None
+        self.root.tk.call(window.protocol("WM_DELETE_WINDOW"))
+        self.assertIs(self.app._hardware_acceptance_window, window)
+        self.assertFalse(target.exists())
+        ask.return_value = True
+        with patch.object(LocalAcceptanceProgress, "save", side_effect=OSError("disk full")):
+            buttons["Close"].invoke()
+        self.assertTrue(window.winfo_exists())
+        self.assertEqual(combos[1].get(), "Pass — I observed this")
+        self.assertFalse(target.exists())
+        buttons["Close"].invoke()
+        self.assertIsNone(self.app._hardware_acceptance_window)
+        self.assertEqual(json.loads(target.read_bytes())["field_build"], BUILD)
+        _, buttons, combos = self.controls()
+        self.assertEqual(combos[1].get(), "Pass — I observed this")
+        buttons["Close"].invoke()
+        self.assertEqual(ask.call_count, 3)
+
+    @patch("tkinter.messagebox.askyesnocancel", return_value=False)
+    def test_discard_only_drops_unsaved_edits_and_reverting_never_prompts(self, ask):
+        _, buttons, combos = self.controls()
+        combos[0].set("Linux x64")
+        buttons["Save progress locally"].invoke()
+        combos[0].set("Windows x64")
+        buttons["Close"].invoke()
+        self.assertIsNone(self.app._hardware_acceptance_window)
+        _, buttons, combos = self.controls()
+        self.assertEqual(combos[0].get(), "Linux x64")
+        combos[1].set("Fail — needs work")
+        combos[1].set("Not tested")
+        buttons["Close"].invoke()
+        ask.assert_called_once()
+
+    @patch("tkinter.messagebox.askokcancel", side_effect=[False, True])
+    def test_no_storage_allows_copy_before_discard(self, ask):
+        self.app.preferences_path = None
+        window, buttons, combos = self.controls()
+        combos[1].set("Fail — needs work")
+        buttons["Close"].invoke()
+        self.assertTrue(window.winfo_exists())
+        buttons["Copy safe hardware report"].invoke()
+        self.assertEqual(json.loads(self.root.clipboard_get())["totals"]["fail"], 1)
+        buttons["Close"].invoke()
+        self.assertIsNone(self.app._hardware_acceptance_window)
+        self.assertEqual(ask.call_count, 2)
 
     def test_local_save_restore_reset_and_export_are_explicit(self):
         from tkinter import ttk
