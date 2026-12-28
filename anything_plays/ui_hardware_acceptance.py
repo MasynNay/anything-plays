@@ -49,6 +49,23 @@ def show_hardware_acceptance(app):
     window.minsize(660 if build else 510, 440)
 
     def close():
+        if snapshot() != saved_snapshot:
+            if store is None:
+                if not messagebox.askokcancel(
+                    "Discard unsaved checks?",
+                    "Local storage is unavailable. Cancel to copy your report first.",
+                    parent=window,
+                ):
+                    return
+            else:
+                answer = messagebox.askyesnocancel(
+                    "Save changes to hardware checks?",
+                    "Save your changes locally before closing? Choose No to discard "
+                    "these edits or Cancel to keep editing.",
+                    parent=window,
+                )
+                if answer is None or (answer and not save_progress()):
+                    return
         app._hardware_acceptance_window = None
         try:
             window.destroy()
@@ -127,9 +144,8 @@ def show_hardware_acceptance(app):
     preferences_path = getattr(app, "preferences_path", None)
     if preferences_path is not None:
         try:
-            store = LocalAcceptanceProgress(
-                Path(preferences_path).with_name(field_build.stem(build)+".json" if build else "physical_acceptance_progress.json")
-            )
+            name = field_build.stem(build) + ".json" if build else "physical_acceptance_progress.json"
+            store = LocalAcceptanceProgress(Path(preferences_path).with_name(name), build=build)
         except (ValueError, TypeError, OSError):
             pass
 
@@ -137,18 +153,27 @@ def show_hardware_acceptance(app):
         return {key: _LOOKUP[choice.get()]
                 for key, choice in selections.items()}
 
+    def snapshot():
+        return platform_var.get(), tuple(choice.get() for choice in selections.values())
+
+    saved_snapshot = snapshot()
+
     def save_progress():
+        nonlocal saved_snapshot
         if store is None:
             status.set("Local progress storage is unavailable in this setup.")
-            return
+            return False
         try:
             store.save(platform_var.get(), selected_results())
         except (ValueError, KeyError, TypeError, OSError):
             status.set("Could not save progress. Your current selections are unchanged.")
-            return
+            return False
+        saved_snapshot = snapshot()
         status.set("Progress saved locally. This does not certify any hardware.")
+        return True
 
     def load_progress(*, initial=False):
+        nonlocal saved_snapshot
         if store is None:
             if not initial:
                 status.set("Local progress storage is unavailable in this setup.")
@@ -156,21 +181,19 @@ def show_hardware_acceptance(app):
         try:
             restored = store.load()
         except (ValueError, OSError, TypeError):
-            status.set("Saved checklist is invalid or unreadable. Nothing was overwritten.")
+            status.set("Saved checklist is unreadable or does not match this build. Nothing was loaded.")
             return
         if restored is None:
             if not initial:
                 status.set("No saved local checklist found. Selections are unchanged.")
             return
         platform_name, results = restored
-        if build and platform_name != host:
-            status.set("Saved results are for another platform. Nothing was loaded.")
-            return
         labels = {value: label for label, value in _CHOICES}
         for key, choice in selections.items():
             choice.set(labels[results[key]])
         platform_var.set(platform_name)
-        status.set("Previously saved local observations restored; not independently verified.")
+        saved_snapshot = snapshot()
+        status.set("Restored your saved observations. These are self-reported results.")
 
     def delete_progress():
         if store is None:

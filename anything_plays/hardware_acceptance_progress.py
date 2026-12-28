@@ -1,18 +1,19 @@
 """Explicit, bounded persistence for human-observed hardware QA selections.
 
-The file stores only a fixed platform label and the twelve fixed result IDs;
-no camera frames, personal paths, ROM/game names, device identifiers or logs.
+Field builds also store their public build marker so copying a file cannot
+silently move observations to a different revision or workflow attempt.
 Never treat saved selections as independent release certification.
 """
 
 import json
 from pathlib import Path
 
+from anything_plays import field_build
 from anything_plays.atomic_storage import write_json_atomically
-from anything_plays.hardware_acceptance import build_report
 
 FORMAT = "anything-plays-local-hardware-acceptance-progress"
 VERSION = 1
+FIELD_VERSION = 2
 MAX_PROGRESS_BYTES = 4096
 
 
@@ -25,23 +26,26 @@ def _reject_duplicate_keys(pairs):
     return result
 
 
-def _validate(platform, results):
-    # The reporting schema is the sole authority for allowable check names,
-    # platform labels and outcomes. It rejects strings containing local paths.
-    build_report(platform, results)
-    return {
+def _validate(platform, results, build):
+    # Use the same platform, build and outcome rules as an exported report.
+    report = field_build.observed(build, platform, results)
+    document = {
         "format": FORMAT,
-        "version": VERSION,
+        "version": FIELD_VERSION if build is not None else VERSION,
         "platform": platform,
         "results": dict(results),
     }
+    if build is not None:
+        document["field_build"] = report["field_build"]
+    return document
 
 
 class LocalAcceptanceProgress:
     """Read and write one non-sensitive local checklist; never silently reset."""
 
-    def __init__(self, path):
+    def __init__(self, path, *, build=None):
         self.path = Path(path)
+        self._build = field_build.validate(build) if build is not None else None
 
     def load(self):
         try:
@@ -56,16 +60,17 @@ class LocalAcceptanceProgress:
                               object_pairs_hook=_reject_duplicate_keys)
         except (ValueError, UnicodeError, RecursionError, TypeError) as exc:
             raise ValueError("Saved checklist could not be validated.") from exc
-        if (type(data) is not dict
-                or set(data) != {"format", "version", "platform", "results"}
-                or data["format"] != FORMAT or type(data["version"]) is not int
-                or data["version"] != VERSION):
+        if type(data) is not dict or type(data.get("version")) is not int:
             raise ValueError("Saved checklist has an unsupported version.")
-        clean = _validate(data["platform"], data["results"])
+        # Reconstruct the entire expected document from the installed marker.
+        # A generic v1 file has no provenance and cannot certify a field build.
+        clean = _validate(data.get("platform"), data.get("results"), self._build)
+        if data != clean:
+            raise ValueError("Saved checklist does not match this build or format.")
         return clean["platform"], clean["results"]
 
     def save(self, platform, results):
-        clean = _validate(platform, results)
+        clean = _validate(platform, results, self._build)
         serialized = (json.dumps(clean, indent=2, ensure_ascii=False,
                                  allow_nan=False) + "\n").encode("utf-8")
         if len(serialized) > MAX_PROGRESS_BYTES:
