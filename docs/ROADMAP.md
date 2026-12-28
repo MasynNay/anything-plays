@@ -20,10 +20,9 @@
 
 ### Preview 3 testing
 
-[Installation guide and limitations](releases/PREVIEW_331.md) · [Native installer checks](https://github.com/MasynNay/anything-plays/actions/runs/52196147744)
+[Installation guide and limitations](releases/PREVIEW_331.md) · [Native installer checks](https://github.com/MasynNay/anything-plays/actions/runs/52198490580)
 
 Open **Check my setup → Record real-device checks** to review test counts and jump to the next untested item. The export identifies the preview version, platform, source revision and build attempt. It contains no video or device identifiers. Test physical cameras, USB and Bluetooth controllers, GameCube graphics and audio, OBS and long sessions. The preview has its own save location and does not enable restore into stable saves. The stable upgrade requires separate production packaging, verification and distribution review.
-
 
 The current [3.3.0 public stable release](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.0) ships four verified full-native desktop installers plus a source companion, SHA-256 manifest, QA report and source-access notes. Exact reviewed application source: `32c66632e30570f142aa992791ed44bdb1fad3aa`. The [full-native four-platform QA passed](https://github.com/MasynNay/anything-plays/actions/runs/44933612513) and [exact eight-asset publication succeeded](https://github.com/MasynNay/anything-plays/actions/runs/44934077937). [3.2.0 remains available](https://github.com/MasynNay/anything-plays/releases/tag/v3.2.0) as the previous stable rollback.
 
@@ -124,11 +123,11 @@ Acceptance: four-platform profile and native-input tests, real Tk editor and set
 
 Follow-on roadmap: richer per-setting change summaries, measured accessibility usability improvements, further creator capture customization and multiplayer mapping. No account, server or automatic upload is required. This increment does not yet include a community catalog or sync service.
 
-## Next release gate — 3.3.1
+## Next stable release gate — 3.3.1
 
 The [Save Recovery Center](SAVE_RECOVERY.md) can check a folder of backups against a game and group identical progress. The operation is local and read-only. Each restore still requires a separate review.
 
-The development source now includes independent secondary zones and detector tuning, calibration sample analysis, pixel-equivalent lower-allocation tracking, and a durable, opt-in local hardware acceptance checklist. These are not in the published 3.3.0 downloads. Complete the four-target native installer, upgrade/rollback, device, GameCube A/V, OBS and rights/source gates in [#247](https://github.com/MasynNay/anything-plays/issues/247) before any new public installer. Synthetic and hosted CI evidence is not physical-device certification.
+The development source now includes independent secondary zones and detector tuning, calibration sample analysis, pixel-equivalent lower-allocation tracking, and a durable, opt-in local hardware acceptance checklist. These are not in the published 3.3.0 downloads. The earlier plan held all installers for physical testing. Preview 3 is a limited exception for collecting that evidence with a separate application identity. It keeps the stable download and update channel at 3.3.0. Before a stable upgrade, complete the four-target native installer, upgrade and rollback, device, GameCube A/V, OBS and rights and source checks in [#247](https://github.com/MasynNay/anything-plays/issues/247). Automated tests cannot certify physical devices.
 
 **Large library browsing:** search every discovered title by case-insensitive words and navigate bounded pages without opening ROMs or performing another directory scan. Keep the existing artwork and shelf, directory/file limits, and local-only behavior. See [library navigation](V3_3_ROM_LIBRARY_NAVIGATION.md). Acceptance: search beyond the former 300-game display cap, no stale render after rapid filter/page/system changes, real Tk smoke, full source regression and four-host tests.
 

@@ -10,7 +10,7 @@ A camera-powered desktop app that turns real-world movement into controls for cl
 
 **18 console profiles · 11 native emulator cores · Windows, macOS and Linux**
 
-[Official website](https://anythingplays.masynnay.com/) · [Download stable 3.3.0](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.0) · [Previous 3.2.0](https://github.com/MasynNay/anything-plays/releases/tag/v3.2.0) · [Screenshots](#screenshots) · [Features](#features) · [Get started](#get-started) · [How it works](#how-it-works) · [Roadmap](docs/ROADMAP.md) · [Open issues](https://github.com/MasynNay/anything-plays/issues)
+[Official website](https://anythingplays.masynnay.com/) · [Download stable 3.3.0](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.0) · [Try Preview 3](#try-the-preview-alongside-stable) · [Previous 3.2.0](https://github.com/MasynNay/anything-plays/releases/tag/v3.2.0) · [Screenshots](#screenshots) · [Features](#features) · [Get started](#get-started) · [How it works](#how-it-works) · [Roadmap](docs/ROADMAP.md) · [Open issues](https://github.com/MasynNay/anything-plays/issues)
 
 </div>
 
@@ -165,11 +165,13 @@ Download **one** installer for your computer. Verify the [3.3.0 SHA256SUMS.txt](
 
 Bright, even lighting and a distinctive target color usually make camera tracking more reliable.
 
-### Run from source
+### Try the preview alongside stable
 
 **[3.3.1 Preview 3](https://github.com/MasynNay/anything-plays/releases/tag/v3.3.1-preview.3)** now has separate desktop installers. Test two-object controls, compare layouts in Tracking Studio and verify backups in Save Recovery Center. The preview uses its own profile and saves. Use a copy of a game you own. To record a test, open **Check my setup → Record real-device checks**. Results stay local unless you share them.
 
-**Preview downloads** · [Windows x64](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/AnythingPlaysSetup-3.3.1-preview.3.exe) · [Linux x64](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/anything-plays-331-preview_3.3.1~preview3_amd64.deb) · [Mac · Apple silicon](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/AnythingPlays-3.3.1-preview.3-macos-arm64.dmg) · [Mac · Intel](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/AnythingPlays-3.3.1-preview.3-macos-x64.dmg) · [SHA-256](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/SHA256SUMS.txt) · [Installation and limits](docs/releases/PREVIEW_331.md)
+**Preview downloads** · [Windows x64](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/AnythingPlaysSetup-3.3.1-preview.3.exe) · [Linux x64](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/anything-plays-331-preview_3.3.1-preview.3_amd64.deb) · [Mac · Apple silicon](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/AnythingPlays-3.3.1-preview.3-macos-arm64.dmg) · [Mac · Intel](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/AnythingPlays-3.3.1-preview.3-macos-x64.dmg) · [SHA-256](https://github.com/MasynNay/anything-plays/releases/download/v3.3.1-preview.3/SHA256SUMS.txt) · [Installation and limits](docs/releases/PREVIEW_331.md)
+
+### Run from source
 
 Use **Python 3.12 or 3.13**, Tkinter and the dependencies listed in the repository.
 
